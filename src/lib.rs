@@ -237,7 +237,8 @@ impl FromStr for PackageFamilyName {
     type Err = PackageFamilyNameError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (package_name, publisher_id) = s.split_once('_').ok_or(Self::Err::NoUnderscore)?;
+        // Split on the last underscore as a Publisher Id never contains one
+        let (package_name, publisher_id) = s.rsplit_once('_').ok_or(Self::Err::NoUnderscore)?;
 
         Ok(Self {
             package_name: package_name.to_owned().into(),
@@ -284,6 +285,22 @@ mod tests {
         );
 
         assert_eq!(package_family_name.to_string(), "Conveyor_r94jb655n6kcp");
+    }
+
+    #[test]
+    fn package_name_with_underscore_round_trips() {
+        let package_family_name = PackageFamilyName::new(
+            "Package_Name",
+            "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        );
+
+        let parsed = package_family_name
+            .to_string()
+            .parse::<PackageFamilyName>()
+            .unwrap();
+
+        assert_eq!(parsed.package_name(), "Package_Name");
+        assert_eq!(parsed.publisher_id().as_str(), "8wekyb3d8bbwe");
     }
 
     #[test]
