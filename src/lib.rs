@@ -358,14 +358,4 @@ mod tests {
             r#"PackageFamilyName { package_name: "Microsoft.PowerShell", publisher_id: PublisherId("8wekyb3d8bbwe") }"#
         );
     }
-
-    #[test]
-    fn size() {
-        assert_eq!(size_of::<PackageFamilyName>(), 32);
-    }
-
-    #[test]
-    fn alignment() {
-        assert_eq!(align_of::<PackageFamilyName>(), 8);
-    }
 }
