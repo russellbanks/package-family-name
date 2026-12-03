@@ -8,7 +8,7 @@ This is a `#![no_std]` library.
 
 Every MSIX application has a package family name value, which looks a bit like `AppName_26gmypax28ghe`. This value can
 easily be found by running `Get-AppxPackage <name>` in PowerShell for an installed MSIX package and scrolling to
-`PackageFullName`.
+`PackageFamilyName`.
 
 However, we can work out a package family name value without needing to install the package at all. That's where this
 library comes into play.
@@ -31,7 +31,7 @@ let package_family_name = PackageFamilyName::new("AppName", "CN=, O=, L=, S=, C=
 In short, a package family name is made up of two parts:
 
 - Identity name (`AppName`)
-- Identity publisher (`Publisher Software`)
+- Identity publisher (`CN=, O=, L=, S=, C=`)
 
 These steps are then taken:
 
@@ -39,7 +39,7 @@ These steps are then taken:
 2. Calculate a SHA256 hash of the encoded publisher
 3. Take the first 8 bytes of the hash
 4. Encode the result with [Douglas Crockford Base32](http://www.crockford.com/base32.html)
-5. Join the identity name and the encoded value with an underscore (`AppName_zj75k085cmj1a`)
+5. Join the identity name and the encoded value with an underscore (`AppName_26gmypax28ghe`)
 
 ### Why would I need to calculate a package family name?
 
