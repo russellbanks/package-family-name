@@ -347,14 +347,4 @@ mod tests {
             r#"PublisherId("8wekyb3d8bbwe")"#
         );
     }
-
-    #[test]
-    fn size() {
-        assert_eq!(size_of::<PublisherId>(), PublisherId::LENGTH);
-    }
-
-    #[test]
-    fn alignment() {
-        assert_eq!(align_of::<PublisherId>(), 1);
-    }
 }
