@@ -64,7 +64,8 @@ impl PublisherId {
     #[must_use]
     #[inline]
     pub const fn as_str(&self) -> &str {
-        // SAFETY: Inner bytes are Crockford Base32 characters and are therefore always valid UTF-8
+        // SAFETY: Every constructor ensures the inner bytes are ASCII (Crockford Base32 characters),
+        // and ASCII is always valid UTF-8. The field is private and never mutated after construction.
         unsafe { str::from_utf8_unchecked(&self.0) }
     }
 
@@ -195,7 +196,8 @@ impl TryFrom<[u8; 13]> for PublisherId {
         const CROCKFORD_OMITTED_CHARACTERS: [u8; 4] = [b'i', b'l', b'o', b'u'];
 
         if value.iter().any(|byte| {
-            !byte.is_ascii_alphanumeric() || CROCKFORD_OMITTED_CHARACTERS.contains(byte)
+            !byte.is_ascii_alphanumeric()
+                || CROCKFORD_OMITTED_CHARACTERS.contains(&byte.to_ascii_lowercase())
         }) {
             return Err(PublisherIdError::InvalidCharacters);
         }
@@ -254,6 +256,21 @@ mod tests {
             r#"z?75%O/5\mL"U"#.parse::<PublisherId>().err(),
             Some(PublisherIdError::InvalidCharacters)
         );
+    }
+
+    #[test]
+    fn try_from_invalid_characters() {
+        for byte in [b'i', b'l', b'o', b'u', b'I', b'L', b'O', b'U', b'-', 0xFF] {
+            let mut bytes = *b"zj75k085cmj1a";
+            bytes[0] = byte;
+            assert_eq!(
+                PublisherId::try_from(bytes).err(),
+                Some(PublisherIdError::InvalidCharacters),
+                "byte {byte:#04x} should be rejected"
+            );
+        }
+
+        assert!(PublisherId::try_from(*b"ZJ75K085CMJ1A").is_ok());
     }
 
     #[test]
