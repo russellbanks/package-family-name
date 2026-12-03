@@ -348,6 +348,18 @@ mod tests {
     }
 
     #[test]
+    fn debug() {
+        let package_family_name = "Microsoft.PowerShell_8wekyb3d8bbwe"
+            .parse::<PackageFamilyName>()
+            .unwrap();
+
+        assert_eq!(
+            alloc::format!("{package_family_name:?}"),
+            r#"PackageFamilyName { package_name: "Microsoft.PowerShell", publisher_id: PublisherId("8wekyb3d8bbwe") }"#
+        );
+    }
+
+    #[test]
     fn size() {
         assert_eq!(size_of::<PackageFamilyName>(), 32);
     }
