@@ -78,6 +78,7 @@ impl PublisherId {
     /// let publisher_id = PublisherId::new("CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US");
     ///
     /// assert_eq!(publisher_id.as_bytes(), b"8wekyb3d8bbwe");
+    /// ```
     #[must_use]
     #[inline]
     pub const fn as_bytes(&self) -> &[u8] {

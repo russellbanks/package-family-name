@@ -3,7 +3,7 @@ Package Family Name is a Rust crate for calculating MSIX Package Family Name val
 
 Every MSIX application has a package family name value, which looks a bit like
 `AppName_26gmypax28ghe`. This value can easily be found by running `Get-AppxPackage <name>` in
-PowerShell for an installed MSIX package and scrolling to `PackageFullName`.
+PowerShell for an installed MSIX package and scrolling to `PackageFamilyName`.
 
 However, we can work out a package family name value without needing to install the package at all.
 That's where this library comes into play.
@@ -99,7 +99,7 @@ pub struct PackageFamilyName {
 impl PackageFamilyName {
     /// Creates a new Package Family Name from a package name and an identity publisher.
     ///
-    /// This is equivalent to the Windows function [`PackageNameAndPublisherIdFromFamilyName`].
+    /// This is equivalent to the Windows function [`PackageFamilyNameFromId`].
     ///
     /// # Examples
     ///
@@ -113,7 +113,7 @@ impl PackageFamilyName {
     /// assert_eq!(package_family_name.to_string(), "Microsoft.PowerShell_8wekyb3d8bbwe");
     /// ```
     ///
-    /// [`PackageNameAndPublisherIdFromFamilyName`]: https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-packagenameandpublisheridfromfamilyname
+    /// [`PackageFamilyNameFromId`]: https://learn.microsoft.com/windows/win32/api/appmodel/nf-appmodel-packagefamilynamefromid
     #[must_use]
     pub fn new(package_name: &str, publisher: &str) -> Self {
         Self {
