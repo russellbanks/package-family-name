@@ -16,7 +16,7 @@ use super::crockford;
 ///
 ///
 /// [Publisher Id]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#publisher-id
-#[derive(Clone, Debug, Eq)]
+#[derive(Clone, Eq)]
 #[repr(transparent)]
 pub struct PublisherId([u8; Self::LENGTH]);
 
@@ -104,6 +104,12 @@ impl Default for PublisherId {
     fn default() -> Self {
         // This isn't an ideal default but ensures that it will still have a fixed length of 13
         Self([b'0'; Self::LENGTH])
+    }
+}
+
+impl Debug for PublisherId {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("PublisherId").field(&self.as_str()).finish()
     }
 }
 
@@ -329,6 +335,16 @@ mod tests {
         assert_eq!(
             FxBuildHasher.hash_one(lower_id),
             FxBuildHasher.hash_one(upper_id)
+        );
+    }
+
+    #[test]
+    fn debug() {
+        let publisher_id = "8wekyb3d8bbwe".parse::<PublisherId>().unwrap();
+
+        assert_eq!(
+            alloc::format!("{publisher_id:?}"),
+            r#"PublisherId("8wekyb3d8bbwe")"#
         );
     }
 
