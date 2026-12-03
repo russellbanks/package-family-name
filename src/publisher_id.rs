@@ -1,5 +1,4 @@
 use core::{
-    char,
     cmp::Ordering,
     fmt,
     fmt::{Debug, Formatter},
@@ -171,7 +170,14 @@ pub enum PublisherIdError {
     InvalidLength,
 
     /// The Publisher Id contains characters disallowed in a Publisher Id.
-    #[error("Expected Crockford Base-32 string (A-Z0-9 except no I, L, O, or U)")]
+    ///
+    /// Every character must be Crockford Base32 (`0-9` and `A-Z` except `I`, `L`, `O` and `U`,
+    /// case-insensitive). The last character only encodes 4 bits followed by a zero padding bit,
+    /// so it must also be one of `0 2 4 6 8 A C E G J M P R T W Y`.
+    #[error(
+        "Expected Crockford Base32 string (A-Z0-9 except no I, L, O, or U) ending in one of \
+         0, 2, 4, 6, 8, A, C, E, G, J, M, P, R, T, W, or Y"
+    )]
     InvalidCharacters,
 }
 
@@ -179,20 +185,10 @@ impl FromStr for PublisherId {
     type Err = PublisherIdError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        const CROCKFORD_OMITTED_CHARACTERS: [char; 4] = ['i', 'l', 'o', 'u'];
+        let bytes = <[u8; Self::LENGTH]>::try_from(s.as_bytes())
+            .map_err(|_| PublisherIdError::InvalidLength)?;
 
-        if s.len() != Self::LENGTH {
-            return Err(PublisherIdError::InvalidLength);
-        }
-
-        if s.chars().any(|char| {
-            !char.is_ascii_alphanumeric()
-                || CROCKFORD_OMITTED_CHARACTERS.contains(&char.to_ascii_lowercase())
-        }) {
-            return Err(PublisherIdError::InvalidCharacters);
-        }
-
-        Ok(Self(s.as_bytes().try_into().unwrap()))
+        Self::try_from(bytes)
     }
 }
 
@@ -200,12 +196,20 @@ impl TryFrom<[u8; 13]> for PublisherId {
     type Error = PublisherIdError;
 
     fn try_from(value: [u8; 13]) -> Result<Self, Self::Error> {
-        const CROCKFORD_OMITTED_CHARACTERS: [u8; 4] = [b'i', b'l', b'o', b'u'];
+        const CROCKFORD_OMITTED_CHARACTERS: &[u8; 4] = b"ilou";
 
-        if value.iter().any(|byte| {
+        // A Publisher Id encodes 64 bits in 13 characters of 5 bits each, so the last character
+        // holds the final 4 bits followed by a zero padding bit. Only characters with an even
+        // value can therefore appear last.
+        const CROCKFORD_EVEN_CHARACTERS: &[u8; 16] = b"02468acegjmprtwy";
+
+        let [rest @ .., last] = &value;
+
+        if rest.iter().any(|byte| {
             !byte.is_ascii_alphanumeric()
                 || CROCKFORD_OMITTED_CHARACTERS.contains(&byte.to_ascii_lowercase())
-        }) {
+        }) || !CROCKFORD_EVEN_CHARACTERS.contains(&last.to_ascii_lowercase())
+        {
             return Err(PublisherIdError::InvalidCharacters);
         }
 
@@ -278,6 +282,58 @@ mod tests {
         }
 
         assert!(PublisherId::try_from(*b"ZJ75K085CMJ1A").is_ok());
+    }
+
+    #[test]
+    fn last_character() {
+        // The last character encodes 4 bits + 1 zero padding bit, so only even values can occur
+        const POSSIBLE: &[u8] = b"02468acegjmprtwy";
+        const IMPOSSIBLE: &[u8] = b"13579bdfhknqsvxz";
+
+        for &last in POSSIBLE.iter().chain(IMPOSSIBLE) {
+            let expected = if POSSIBLE.contains(&last) {
+                Ok(())
+            } else {
+                Err(PublisherIdError::InvalidCharacters)
+            };
+
+            for last in [last, last.to_ascii_uppercase()] {
+                let mut bytes = *b"8wekyb3d8bbw_";
+                bytes[12] = last;
+
+                assert_eq!(
+                    PublisherId::try_from(bytes).map(drop),
+                    expected,
+                    "TryFrom, last character {:?}",
+                    char::from(last)
+                );
+                assert_eq!(
+                    str::from_utf8(&bytes)
+                        .unwrap()
+                        .parse::<PublisherId>()
+                        .map(drop),
+                    expected,
+                    "FromStr, last character {:?}",
+                    char::from(last)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn generated_ids_round_trip() {
+        for index in 0..4096 {
+            let publisher_id = PublisherId::new(&alloc::format!("CN=Publisher {index}"));
+
+            assert_eq!(
+                publisher_id.as_str().parse::<PublisherId>().as_ref(),
+                Ok(&publisher_id)
+            );
+            assert_eq!(
+                PublisherId::try_from(publisher_id.0).as_ref(),
+                Ok(&publisher_id)
+            );
+        }
     }
 
     #[test]
