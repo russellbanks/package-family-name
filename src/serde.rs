@@ -1,15 +1,49 @@
-use alloc::string::ToString;
+use core::{fmt, marker::PhantomData, str::FromStr};
 
-use serde_core::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+use serde_core::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{Error, Visitor},
+};
 
 use super::{PackageFamilyName, PublisherId};
+
+/// Deserializes any string, borrowed or owned, into `T` via its [`FromStr`] implementation.
+struct FromStrVisitor<T> {
+    expecting: &'static str,
+    marker: PhantomData<T>,
+}
+
+impl<T> FromStrVisitor<T> {
+    const fn new(expecting: &'static str) -> Self {
+        Self {
+            expecting,
+            marker: PhantomData,
+        }
+    }
+}
+
+impl<T> Visitor<'_> for FromStrVisitor<T>
+where
+    T: FromStr,
+    T::Err: fmt::Display,
+{
+    type Value = T;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str(self.expecting)
+    }
+
+    fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
+        value.parse().map_err(E::custom)
+    }
+}
 
 impl Serialize for PackageFamilyName {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.to_string())
+        serializer.collect_str(self)
     }
 }
 
@@ -18,11 +52,7 @@ impl<'de> Deserialize<'de> for PackageFamilyName {
     where
         D: Deserializer<'de>,
     {
-        let deserialized_package_family_name = <&str>::deserialize(deserializer)?;
-
-        deserialized_package_family_name
-            .parse()
-            .map_err(Error::custom)
+        deserializer.deserialize_str(FromStrVisitor::new("a Package Family Name string"))
     }
 }
 
@@ -40,14 +70,13 @@ impl<'de> Deserialize<'de> for PublisherId {
     where
         D: Deserializer<'de>,
     {
-        let deserialized_id = <&str>::deserialize(deserializer)?;
-        deserialized_id.parse().map_err(Error::custom)
+        deserializer.deserialize_str(FromStrVisitor::new("a Publisher Id string"))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::PackageFamilyName;
+    use super::{PackageFamilyName, PublisherId};
 
     #[test]
     fn serialize() {
@@ -74,5 +103,36 @@ mod tests {
             serde_json::from_str::<PackageFamilyName>(json).unwrap(),
             package_family_name
         );
+    }
+
+    #[test]
+    fn deserialize_owned() {
+        let package_family_name = PackageFamilyName::new(
+            "Microsoft.Windows.Photos",
+            "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        );
+        let value = serde_json::Value::String("Microsoft.Windows.Photos_8wekyb3d8bbwe".into());
+
+        assert_eq!(
+            serde_json::from_value::<PackageFamilyName>(value).unwrap(),
+            package_family_name
+        );
+    }
+
+    #[test]
+    fn deserialize_publisher_id_owned() {
+        let value = serde_json::Value::String("8wekyb3d8bbwe".into());
+
+        assert_eq!(
+            serde_json::from_value::<PublisherId>(value).unwrap(),
+            "8wekyb3d8bbwe".parse::<PublisherId>().unwrap()
+        );
+    }
+
+    #[test]
+    fn deserialize_invalid() {
+        assert!(serde_json::from_str::<PackageFamilyName>(r#""no-underscore""#).is_err());
+        assert!(serde_json::from_str::<PublisherId>(r#""short""#).is_err());
+        assert!(serde_json::from_str::<PublisherId>("42").is_err());
     }
 }
