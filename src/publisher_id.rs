@@ -37,12 +37,13 @@ impl PublisherId {
     /// [Publisher Id]: PublisherId
     #[must_use]
     pub fn new(publisher: &str) -> Self {
-        // SHA-256 hash the UTF-16LE-encoded publisher
-        let publisher_sha_256 = publisher
-            .encode_utf16()
-            .map(u16::to_le_bytes)
-            .fold(Sha256::new(), Sha256::chain_update)
-            .finalize();
+        // SHA-256 hash the UTF-16LE-encoded publisher. Update the hasher in place. Passing it by
+        // value for every code unit, as `fold` or `chain_update` do, is around 5 times slower.
+        let mut hasher = Sha256::new();
+        for code_unit in publisher.encode_utf16() {
+            hasher.update(code_unit.to_le_bytes());
+        }
+        let publisher_sha_256 = hasher.finalize();
 
         // Crockford Base32 encode the first 8 bytes of the SHA-256 hash
         let crockford_encoded = crockford::encode_lower(publisher_sha_256[..8].try_into().unwrap());
