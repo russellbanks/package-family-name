@@ -5,7 +5,7 @@ use serde_core::{
     de::{Error, Visitor},
 };
 
-use super::{PackageFamilyName, PublisherId};
+use super::{PackageFamilyName, PackageName, PublisherId};
 
 /// Deserializes any string, borrowed or owned, into `T` via its [`FromStr`] implementation.
 struct FromStrVisitor<T> {
@@ -56,6 +56,24 @@ impl<'de> Deserialize<'de> for PackageFamilyName {
     }
 }
 
+impl Serialize for PackageName {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for PackageName {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        deserializer.deserialize_str(FromStrVisitor::new("a package name string"))
+    }
+}
+
 impl Serialize for PublisherId {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -78,8 +96,44 @@ impl<'de> Deserialize<'de> for PublisherId {
 mod tests {
     use alloc::string::ToString;
 
-    use super::{PackageFamilyName, PublisherId};
+    use super::{PackageFamilyName, PackageName, PublisherId};
     use crate::PackageNameError;
+
+    #[test]
+    fn serialize_package_name() {
+        let package_name = PackageName::new("Microsoft.PowerShell").unwrap();
+
+        assert_eq!(
+            serde_json::to_string(&package_name).unwrap(),
+            r#""Microsoft.PowerShell""#
+        );
+    }
+
+    #[test]
+    fn deserialize_package_name() {
+        assert_eq!(
+            serde_json::from_str::<PackageName>(r#""Microsoft.PowerShell""#).unwrap(),
+            PackageName::new("Microsoft.PowerShell").unwrap()
+        );
+
+        let value = serde_json::Value::String("Microsoft.PowerShell".into());
+        assert_eq!(
+            serde_json::from_value::<PackageName>(value).unwrap(),
+            PackageName::new("Microsoft.PowerShell").unwrap()
+        );
+    }
+
+    #[test]
+    fn deserialize_invalid_package_name() {
+        let error = serde_json::from_str::<PackageName>(r#""CON""#).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .starts_with(&PackageNameError::ReservedName.to_string()),
+            "{error}"
+        );
+    }
 
     #[test]
     fn serialize() {
