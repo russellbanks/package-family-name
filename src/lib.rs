@@ -18,13 +18,16 @@ package-family-name = "3"
 ```
 
 ```
-# use package_family_name::PackageFamilyName;
+# use package_family_name::{PackageFamilyName, PackageNameError};
+# fn main() -> Result<(), PackageNameError> {
 let package_family_name = PackageFamilyName::new(
     "Microsoft.PowerShell",
     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-);
+)?;
 
 assert_eq!(package_family_name.to_string(), "Microsoft.PowerShell_8wekyb3d8bbwe");
+# Ok(())
+# }
 ```
 
 ## How a package family name is calculated
@@ -59,12 +62,13 @@ This post can be found
 #![doc(html_root_url = "https://docs.rs/package-family-name")]
 #![no_std]
 
+#[cfg(test)]
 extern crate alloc;
 
 mod crockford;
+mod package_name;
 mod publisher_id;
 
-use alloc::{borrow::ToOwned, boxed::Box};
 use core::{
     cmp::Ordering,
     fmt,
@@ -72,6 +76,8 @@ use core::{
     str::FromStr,
 };
 
+use package_name::PackageName;
+pub use package_name::PackageNameError;
 pub use publisher_id::{PublisherId, PublisherIdError};
 use thiserror::Error;
 
@@ -90,36 +96,58 @@ mod serde;
 /// Package Family Name is often referred to as a 'version-less Package Full Name'.
 ///
 /// [Package Family Name]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#package-family-name
-#[derive(Clone, Debug, Default, Eq)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct PackageFamilyName {
-    package_name: Box<str>,
+    package_name: PackageName,
     publisher_id: PublisherId,
 }
 
 impl PackageFamilyName {
-    /// Creates a new Package Family Name from a package name and an identity publisher.
+    /// The maximum length of a package name, in bytes.
     ///
-    /// This is equivalent to the Windows function [`PackageFamilyNameFromId`].
+    /// This matches Windows' [`PACKAGE_NAME_MAX_LENGTH`]. Windows only allows ASCII letters,
+    /// digits, `.` and `-` in package names, so it's also the maximum number of characters.
     ///
     /// # Examples
     ///
     /// ```
     /// # use package_family_name::PackageFamilyName;
+    /// assert_eq!(PackageFamilyName::MAX_PACKAGE_NAME_LENGTH, 50);
+    /// ```
+    ///
+    /// [`PACKAGE_NAME_MAX_LENGTH`]: https://learn.microsoft.com/windows/win32/appxpkg/identity-constants
+    pub const MAX_PACKAGE_NAME_LENGTH: usize = 50;
+
+    /// Creates a new Package Family Name from a package name and an identity publisher.
+    ///
+    /// This is equivalent to the Windows function [`PackageFamilyNameFromId`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PackageNameError::TooLong`] if the package name is longer than
+    /// [`MAX_PACKAGE_NAME_LENGTH`](Self::MAX_PACKAGE_NAME_LENGTH) bytes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use package_family_name::{PackageFamilyName, PackageNameError};
+    /// # fn main() -> Result<(), PackageNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-    /// );
+    /// )?;
     ///
     /// assert_eq!(package_family_name.to_string(), "Microsoft.PowerShell_8wekyb3d8bbwe");
+    /// # Ok(())
+    /// # }
     /// ```
     ///
     /// [`PackageFamilyNameFromId`]: https://learn.microsoft.com/windows/win32/api/appmodel/nf-appmodel-packagefamilynamefromid
-    #[must_use]
-    pub fn new(package_name: &str, publisher: &str) -> Self {
-        Self {
-            package_name: package_name.into(),
+    pub fn new(package_name: &str, publisher: &str) -> Result<Self, PackageNameError> {
+        Ok(Self {
+            package_name: PackageName::new(package_name)?,
             publisher_id: PublisherId::new(publisher),
-        }
+        })
     }
 
     /// Returns the package name as a string slice.
@@ -127,18 +155,21 @@ impl PackageFamilyName {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::PackageFamilyName;
+    /// # use package_family_name::{PackageFamilyName, PackageNameError};
+    /// # fn main() -> Result<(), PackageNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-    /// );
+    /// )?;
     ///
     /// assert_eq!(package_family_name.package_name(), "Microsoft.PowerShell");
+    /// # Ok(())
+    /// # }
     /// ```
     #[must_use]
     #[inline]
-    pub fn package_name(&self) -> &str {
-        &self.package_name
+    pub const fn package_name(&self) -> &str {
+        self.package_name.as_str()
     }
 
     /// Returns a reference to the [Publisher Id].
@@ -146,13 +177,16 @@ impl PackageFamilyName {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::PackageFamilyName;
+    /// # use package_family_name::{PackageFamilyName, PackageNameError};
+    /// # fn main() -> Result<(), PackageNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-    /// );
+    /// )?;
     ///
     /// assert_eq!(package_family_name.publisher_id().as_str(), "8wekyb3d8bbwe");
+    /// # Ok(())
+    /// # }
     /// ```
     ///
     /// [Publisher Id]: PublisherId
@@ -165,7 +199,7 @@ impl PackageFamilyName {
 
 impl fmt::Display for PackageFamilyName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}_{}", self.package_name, self.publisher_id)
+        write!(f, "{}_{}", self.package_name(), self.publisher_id)
     }
 }
 
@@ -177,11 +211,14 @@ impl PartialEq for PackageFamilyName {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::PackageFamilyName;
-    /// let pfn_1 = PackageFamilyName::new("PowerShell", "CN=, O=, L=, S=, C=");
-    /// let pfn_2 = PackageFamilyName::new("powershell", "CN=, O=, L=, S=, C=");
+    /// # use package_family_name::{PackageFamilyName, PackageNameError};
+    /// # fn main() -> Result<(), PackageNameError> {
+    /// let pfn_1 = PackageFamilyName::new("PowerShell", "CN=, O=, L=, S=, C=")?;
+    /// let pfn_2 = PackageFamilyName::new("powershell", "CN=, O=, L=, S=, C=")?;
     ///
     /// assert_eq!(pfn_1, pfn_2);
+    /// # Ok(())
+    /// # }
     /// ```
     fn eq(&self, other: &Self) -> bool {
         self.package_name()
@@ -189,6 +226,8 @@ impl PartialEq for PackageFamilyName {
             && self.publisher_id() == other.publisher_id()
     }
 }
+
+impl Eq for PackageFamilyName {}
 
 impl PartialOrd for PackageFamilyName {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
@@ -230,6 +269,8 @@ pub enum PackageFamilyNameError {
     )]
     NoUnderscore,
     #[error(transparent)]
+    PackageName(#[from] PackageNameError),
+    #[error(transparent)]
     PublisherId(#[from] PublisherIdError),
 }
 
@@ -241,7 +282,7 @@ impl FromStr for PackageFamilyName {
         let (package_name, publisher_id) = s.rsplit_once('_').ok_or(Self::Err::NoUnderscore)?;
 
         Ok(Self {
-            package_name: package_name.to_owned().into(),
+            package_name: PackageName::new(package_name)?,
             publisher_id: publisher_id.parse()?,
         })
     }
@@ -252,14 +293,18 @@ mod tests {
     use alloc::string::ToString;
     use core::cmp::Ordering;
 
-    use super::PackageFamilyName;
+    use super::{PackageFamilyName, PackageFamilyNameError, PackageNameError};
+
+    const MICROSOFT: &str =
+        "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
 
     #[test]
     fn microsoft_windows_photos() {
         let package_family_name = PackageFamilyName::new(
             "Microsoft.Windows.Photos",
             "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        );
+        )
+        .unwrap();
 
         assert_eq!(
             package_family_name.to_string(),
@@ -272,7 +317,8 @@ mod tests {
         let package_family_name = PackageFamilyName::new(
             "Conveyor",
             "CN=Hydraulic Software AG, O=Hydraulic Software AG, L=Zürich, S=Zürich, C=CH, SERIALNUMBER=CHE-312.597.948, OID.1.3.6.1.4.1.311.60.2.1.2=Zürich, OID.1.3.6.1.4.1.311.60.2.1.3=CH, OID.2.5.4.15=Private Organization",
-        );
+        )
+        .unwrap();
 
         assert_eq!(package_family_name.to_string(), "Conveyor_fg3qp2cw01ypp");
     }
@@ -282,7 +328,8 @@ mod tests {
         let package_family_name = PackageFamilyName::new(
             "Conveyor",
             "CN=Hydraulic Software AG, O=Hydraulic Software AG, L=Zürich, S=Zürich, C=CH, SERIALNUMBER=CHE-312.597.948, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Zürich, OID.1.3.6.1.4.1.311.60.2.1.3=CH",
-        );
+        )
+        .unwrap();
 
         assert_eq!(package_family_name.to_string(), "Conveyor_r94jb655n6kcp");
     }
@@ -292,7 +339,8 @@ mod tests {
         let package_family_name = PackageFamilyName::new(
             "Package_Name",
             "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        );
+        )
+        .unwrap();
 
         let parsed = package_family_name
             .to_string()
@@ -301,6 +349,58 @@ mod tests {
 
         assert_eq!(parsed.package_name(), "Package_Name");
         assert_eq!(parsed.publisher_id().as_str(), "8wekyb3d8bbwe");
+    }
+
+    #[test]
+    fn new_rejects_long_package_name() {
+        assert_eq!(
+            PackageFamilyName::new(&"a".repeat(51), MICROSOFT).err(),
+            Some(PackageNameError::TooLong)
+        );
+    }
+
+    #[test]
+    fn max_length_package_name_round_trips() {
+        let package_family_name = PackageFamilyName::new(&"a".repeat(50), MICROSOFT).unwrap();
+        let string = package_family_name.to_string();
+
+        assert_eq!(string.len(), 64);
+        assert_eq!(string.parse::<PackageFamilyName>(), Ok(package_family_name));
+    }
+
+    #[test]
+    fn parse_rejects_long_package_name() {
+        // The package name is everything before the last underscore, 52 bytes here
+        let package_family_name =
+            alloc::format!("{}_{}_8wekyb3d8bbwe", "a".repeat(25), "b".repeat(26));
+
+        assert_eq!(
+            package_family_name.parse::<PackageFamilyName>().err(),
+            Some(PackageFamilyNameError::PackageName(
+                PackageNameError::TooLong
+            ))
+        );
+    }
+
+    #[test]
+    fn copy() {
+        let package_family_name =
+            PackageFamilyName::new("Microsoft.PowerShell", MICROSOFT).unwrap();
+        let copy = package_family_name;
+
+        assert_eq!(copy, package_family_name);
+    }
+
+    #[test]
+    fn default() {
+        let package_family_name = PackageFamilyName::default();
+
+        assert_eq!(package_family_name.package_name(), "");
+        assert_eq!(package_family_name.to_string(), "_0000000000000");
+        assert_eq!(
+            "_0000000000000".parse::<PackageFamilyName>(),
+            Ok(package_family_name)
+        );
     }
 
     #[test]

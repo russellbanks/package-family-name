@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `PackageFamilyName` and `PublisherId` implement `Copy`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+- `PackageFamilyName::MAX_PACKAGE_NAME_LENGTH`, the longest package name in bytes (50), which
+  matches Windows' `PACKAGE_NAME_MAX_LENGTH`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+- `PackageFamilyName::package_name` is a `const fn`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+
+### Changed
+
+- `PackageFamilyName` stores its package name inline instead of in a `Box<str>`, so this crate no
+  longer needs an allocator.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+- `PackageFamilyName::new` returns `Result<PackageFamilyName, PackageNameError>` and rejects
+  package names longer than 50 bytes with `PackageNameError::TooLong`. Parsing a Package Family
+  Name with such a package name fails with `PackageFamilyNameError::PackageName`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+- Parsing a `PackageFamilyName` is about twice as fast, cloning one is about 30 times faster, and
+  `PackageFamilyName::new` is about 10% faster, because none of them allocate anymore.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+
 ## [3.0.1] - 2026-12-04
 
 ### Changed

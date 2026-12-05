@@ -15,7 +15,7 @@ use super::crockford;
 ///
 ///
 /// [Publisher Id]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#publisher-id
-#[derive(Clone, Eq)]
+#[derive(Clone, Copy, Eq)]
 #[repr(transparent)]
 pub struct PublisherId([u8; Self::LENGTH]);
 
@@ -239,6 +239,14 @@ mod tests {
     #[test]
     fn from_str() {
         assert!("zj75k085cmj1a".parse::<PublisherId>().is_ok());
+    }
+
+    #[test]
+    fn copy() {
+        let publisher_id = PublisherId::new("Publisher Software");
+        let copy = publisher_id;
+
+        assert_eq!(copy, publisher_id);
     }
 
     #[test]

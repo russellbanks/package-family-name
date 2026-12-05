@@ -128,3 +128,22 @@ jobs:
 
       - name: Test with Miri
         run: cargo miri test
+
+  no_alloc:
+    name: No alloc
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Check without alloc
+        run: cargo check -Z build-std=core --target thumbv7em-none-eabihf
+
+      - name: Check without alloc, with serde
+        run: cargo check -Z build-std=core --target thumbv7em-none-eabihf --features serde
