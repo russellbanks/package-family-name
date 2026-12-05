@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest and longest publishers in UTF-16 code units, which match Windows'
   `PACKAGE_PUBLISHER_MIN_LENGTH` and `PACKAGE_PUBLISHER_MAX_LENGTH`.
   ([#25](https://github.com/russellbanks/package-family-name/pull/25))
-- `PublisherError`, the error `PublisherId::new` returns for a publisher that Windows doesn't
+- `PublisherError`, the error `PublisherId::from_publisher` returns for a publisher that Windows doesn't
   allow.
   ([#25](https://github.com/russellbanks/package-family-name/pull/25))
 
@@ -45,12 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24),
   [#25](https://github.com/russellbanks/package-family-name/pull/25))
-- `PublisherId::new` returns `Result<PublisherId, PublisherError>` and rejects publishers shorter
-  than 3 or longer than 8,192 UTF-16 code units, as Windows' `PackageFamilyNameFromId` does. Like
-  Windows, it doesn't check that the publisher is a well-formed distinguished name.
-  `PackageFamilyName::new` fails with the new `PackageFamilyNameError::Publisher` variant for such
-  a publisher.
-  ([#25](https://github.com/russellbanks/package-family-name/pull/25))
+- `PublisherId::new` is renamed to `PublisherId::from_publisher`, which makes it clearer that it
+  hashes a publisher rather than taking an existing Publisher Id. It returns
+  `Result<PublisherId, PublisherError>` and rejects publishers shorter than 3 or longer than 8,192
+  UTF-16 code units, as Windows' `PackageFamilyNameFromId` does. Like Windows, it doesn't check
+  that the publisher is a well-formed distinguished name. `PackageFamilyName::new` fails with the
+  new `PackageFamilyNameError::Publisher` variant for such a publisher.
+  ([#25](https://github.com/russellbanks/package-family-name/pull/25),
+  [#27](https://github.com/russellbanks/package-family-name/pull/27))
 - `PackageFamilyName::package_name` returns `&PackageName` instead of `&str`, like
   `PackageFamilyName::publisher_id` returns `&PublisherId`, and is a `const fn`. Call `as_str` on
   it for a `&str`. `PackageFamilyName`'s `Debug` output shows the package name as

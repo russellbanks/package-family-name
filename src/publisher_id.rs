@@ -60,8 +60,11 @@ impl PublisherId {
     /// [`PACKAGE_PUBLISHER_MAX_LENGTH`]: https://learn.microsoft.com/windows/win32/appxpkg/identity-constants
     pub const MAX_PUBLISHER_LENGTH: usize = 8192;
 
-    /// Creates a new [Publisher Id] from a publisher, such as
+    /// Creates a new [Publisher Id] by hashing a publisher, such as
     /// `CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US`.
+    ///
+    /// To use an existing Publisher Id, such as `8wekyb3d8bbwe`, parse it with [`str::parse`]
+    /// instead.
     ///
     /// Like Windows, this only checks the publisher's length. It doesn't check that the publisher
     /// is a well-formed distinguished name.
@@ -77,18 +80,18 @@ impl PublisherId {
     /// ```
     /// # use package_family_name::{PublisherError, PublisherId};
     /// # fn main() -> Result<(), PublisherError> {
-    /// let publisher_id = PublisherId::new(
+    /// let publisher_id = PublisherId::from_publisher(
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
     /// )?;
     ///
     /// assert_eq!(publisher_id.as_str(), "8wekyb3d8bbwe");
-    /// assert_eq!(PublisherId::new(""), Err(PublisherError::TooShort));
+    /// assert_eq!(PublisherId::from_publisher(""), Err(PublisherError::TooShort));
     /// # Ok(())
     /// # }
     /// ```
     ///
     /// [Publisher Id]: PublisherId
-    pub fn new(publisher: &str) -> Result<Self, PublisherError> {
+    pub fn from_publisher(publisher: &str) -> Result<Self, PublisherError> {
         // SHA-256 hash the UTF-16LE-encoded publisher. Update the hasher in place. Passing it by
         // value for every code unit, as `fold` or `chain_update` do, is around 5 times slower.
         let mut hasher = Sha256::new();
@@ -124,7 +127,7 @@ impl PublisherId {
     /// ```
     /// # use package_family_name::{PublisherError, PublisherId};
     /// # fn main() -> Result<(), PublisherError> {
-    /// let publisher_id = PublisherId::new(
+    /// let publisher_id = PublisherId::from_publisher(
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
     /// )?;
     ///
@@ -147,7 +150,7 @@ impl PublisherId {
     /// ```
     /// # use package_family_name::{PublisherError, PublisherId};
     /// # fn main() -> Result<(), PublisherError> {
-    /// let publisher_id = PublisherId::new(
+    /// let publisher_id = PublisherId::from_publisher(
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
     /// )?;
     ///
@@ -321,7 +324,7 @@ mod tests {
 
     #[test]
     fn from_identity_publisher() {
-        let publisher_id = PublisherId::new("Publisher Software").unwrap();
+        let publisher_id = PublisherId::from_publisher("Publisher Software").unwrap();
         assert_eq!(publisher_id.as_str(), "zj75k085cmj1a");
     }
 
@@ -343,7 +346,7 @@ mod tests {
 
         for (publisher, expected) in cases {
             assert_eq!(
-                PublisherId::new(publisher).unwrap().as_str(),
+                PublisherId::from_publisher(publisher).unwrap().as_str(),
                 expected,
                 "{publisher:?}"
             );
@@ -361,7 +364,10 @@ mod tests {
         ];
 
         for (publisher, expected) in cases {
-            assert_eq!(PublisherId::new(&publisher).unwrap().as_str(), expected);
+            assert_eq!(
+                PublisherId::from_publisher(&publisher).unwrap().as_str(),
+                expected
+            );
         }
     }
 
@@ -370,7 +376,7 @@ mod tests {
         // Length is counted in UTF-16 code units, so "😀" is 2 and "üü" is 2
         for publisher in ["", "x", "xy", "  ", "😀", "üü"] {
             assert_eq!(
-                PublisherId::new(publisher),
+                PublisherId::from_publisher(publisher),
                 Err(PublisherError::TooShort),
                 "{publisher:?}"
             );
@@ -385,15 +391,18 @@ mod tests {
             common_name("ü", 8190),
             common_name("😀", 4095),
         ] {
-            assert_eq!(PublisherId::new(&publisher), Err(PublisherError::TooLong));
+            assert_eq!(
+                PublisherId::from_publisher(&publisher),
+                Err(PublisherError::TooLong)
+            );
         }
     }
 
     #[test]
     fn from_different_identity_publishers() {
         assert_ne!(
-            PublisherId::new("Publisher Software").unwrap(),
-            PublisherId::new("Another Publisher").unwrap()
+            PublisherId::from_publisher("Publisher Software").unwrap(),
+            PublisherId::from_publisher("Another Publisher").unwrap()
         );
     }
 
@@ -404,7 +413,7 @@ mod tests {
 
     #[test]
     fn copy() {
-        let publisher_id = PublisherId::new("Publisher Software").unwrap();
+        let publisher_id = PublisherId::from_publisher("Publisher Software").unwrap();
         let copy = publisher_id;
 
         assert_eq!(copy, publisher_id);
@@ -493,7 +502,8 @@ mod tests {
     #[test]
     fn generated_ids_round_trip() {
         for index in 0..4096 {
-            let publisher_id = PublisherId::new(&alloc::format!("CN=Publisher {index}")).unwrap();
+            let publisher_id =
+                PublisherId::from_publisher(&alloc::format!("CN=Publisher {index}")).unwrap();
 
             assert_eq!(
                 publisher_id.as_str().parse::<PublisherId>().as_ref(),

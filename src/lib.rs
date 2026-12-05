@@ -119,7 +119,7 @@ impl PackageFamilyName {
     /// Returns [`PackageFamilyNameError::PackageName`] if Windows doesn't allow the package name,
     /// as described in [`PackageName::new`]. Otherwise, returns
     /// [`PackageFamilyNameError::Publisher`] if Windows doesn't allow the publisher, as described in
-    /// [`PublisherId::new`].
+    /// [`PublisherId::from_publisher`].
     ///
     /// # Examples
     ///
@@ -140,7 +140,7 @@ impl PackageFamilyName {
     pub fn new(package_name: &str, publisher: &str) -> Result<Self, PackageFamilyNameError> {
         Ok(Self {
             package_name: PackageName::new(package_name)?,
-            publisher_id: PublisherId::new(publisher)?,
+            publisher_id: PublisherId::from_publisher(publisher)?,
         })
     }
 
