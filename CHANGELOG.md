@@ -74,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PackageFamilyName` no longer implements `Default`. Its default value had an empty package name,
   which Windows doesn't allow.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PublisherId` no longer implements `Default`. Its default value, `0000000000000`, wasn't derived
+  from any publisher but couldn't be told apart from a real Publisher Id.
+  ([#26](https://github.com/russellbanks/package-family-name/pull/26))
 
 ## [3.0.1] - 2026-12-04
 
