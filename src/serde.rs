@@ -76,14 +76,18 @@ impl<'de> Deserialize<'de> for PublisherId {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::ToString;
+
     use super::{PackageFamilyName, PublisherId};
+    use crate::PackageNameError;
 
     #[test]
     fn serialize() {
         let package_family_name = PackageFamilyName::new(
             "Microsoft.Windows.Photos",
             "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        );
+        )
+        .unwrap();
 
         assert_eq!(
             serde_json::to_string(&package_family_name).unwrap(),
@@ -96,7 +100,8 @@ mod tests {
         let package_family_name = PackageFamilyName::new(
             "Microsoft.Windows.Photos",
             "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        );
+        )
+        .unwrap();
         let json = r#""Microsoft.Windows.Photos_8wekyb3d8bbwe""#;
 
         assert_eq!(
@@ -110,7 +115,8 @@ mod tests {
         let package_family_name = PackageFamilyName::new(
             "Microsoft.Windows.Photos",
             "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        );
+        )
+        .unwrap();
         let value = serde_json::Value::String("Microsoft.Windows.Photos_8wekyb3d8bbwe".into());
 
         assert_eq!(
@@ -126,6 +132,19 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<PublisherId>(value).unwrap(),
             "8wekyb3d8bbwe".parse::<PublisherId>().unwrap()
+        );
+    }
+
+    #[test]
+    fn deserialize_too_long() {
+        let json = alloc::format!(r#""{}_8wekyb3d8bbwe""#, "a".repeat(51));
+        let error = serde_json::from_str::<PackageFamilyName>(&json).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .starts_with(&PackageNameError::TooLong.to_string()),
+            "{error}"
         );
     }
 

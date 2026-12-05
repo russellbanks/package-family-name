@@ -4,7 +4,7 @@
 
 A Rust library for calculating MSIX Package Family Name values.
 
-This is a `#![no_std]` library.
+This is a `#![no_std]` library that doesn't need an allocator.
 
 Every MSIX application has a package family name value, which looks a bit like `AppName_26gmypax28ghe`. This value can
 easily be found by running `Get-AppxPackage <name>` in PowerShell for an installed MSIX package and scrolling to
@@ -23,7 +23,7 @@ package-family-name = "3"
 ```
 
 ```rust
-let package_family_name = PackageFamilyName::new("AppName", "CN=, O=, L=, S=, C="); // AppName_26gmypax28ghe
+let package_family_name = PackageFamilyName::new("AppName", "CN=, O=, L=, S=, C=")?; // AppName_26gmypax28ghe
 ```
 
 ## How a package family name is calculated
