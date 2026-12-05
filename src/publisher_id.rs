@@ -176,13 +176,6 @@ impl AsRef<[u8]> for PublisherId {
     }
 }
 
-impl Default for PublisherId {
-    fn default() -> Self {
-        // This isn't an ideal default but ensures that it will still have a fixed length of 13
-        Self([b'0'; Self::LENGTH])
-    }
-}
-
 impl Debug for PublisherId {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_tuple("PublisherId").field(&self.as_str()).finish()
@@ -511,14 +504,6 @@ mod tests {
                 Ok(&publisher_id)
             );
         }
-    }
-
-    #[test]
-    fn default() {
-        assert_eq!(
-            PublisherId::default(),
-            "0000000000000".parse::<PublisherId>().unwrap()
-        );
     }
 
     #[test]
