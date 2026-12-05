@@ -19,24 +19,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PACKAGE_NAME_MAX_LENGTH`.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24))
-- `PackageNameError`, the error `PackageFamilyName::new` and `PackageName::new` return for a
-  package name that Windows doesn't allow.
+- `PackageNameError`, the error `PackageName::new` returns for a package name that Windows doesn't
+  allow.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PublisherId::MIN_PUBLISHER_LENGTH` (3) and `PublisherId::MAX_PUBLISHER_LENGTH` (8,192), the
+  shortest and longest publishers in UTF-16 code units, which match Windows'
+  `PACKAGE_PUBLISHER_MIN_LENGTH` and `PACKAGE_PUBLISHER_MAX_LENGTH`.
+  ([#25](https://github.com/russellbanks/package-family-name/pull/25))
+- `PublisherError`, the error `PublisherId::new` returns for a publisher that Windows doesn't
+  allow.
+  ([#25](https://github.com/russellbanks/package-family-name/pull/25))
 
 ### Changed
 
 - `PackageFamilyName` stores its package name inline instead of in a `Box<str>`, so this crate no
   longer needs an allocator.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
-- `PackageFamilyName::new` returns `Result<PackageFamilyName, PackageNameError>` and rejects
+- `PackageFamilyName::new` returns `Result<PackageFamilyName, PackageFamilyNameError>` and rejects
   package names that Windows doesn't allow. A package name must be 3 to 50 characters long and may
   only contain ASCII letters, digits, `.` and `-`. It can't end with `.`, be a reserved device
   name such as `CON` or start with one followed by `.`, start with `xn--`, or contain `.xn--`.
-  Parsing or deserializing a Package Family Name with such a package name fails with the new
-  `PackageFamilyNameError::PackageName` variant.
+  Creating, parsing or deserializing a Package Family Name with such a package name fails with
+  the new `PackageFamilyNameError::PackageName` variant.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
-  [#24](https://github.com/russellbanks/package-family-name/pull/24))
+  [#24](https://github.com/russellbanks/package-family-name/pull/24),
+  [#25](https://github.com/russellbanks/package-family-name/pull/25))
+- `PublisherId::new` returns `Result<PublisherId, PublisherError>` and rejects publishers shorter
+  than 3 or longer than 8,192 UTF-16 code units, as Windows' `PackageFamilyNameFromId` does. Like
+  Windows, it doesn't check that the publisher is a well-formed distinguished name.
+  `PackageFamilyName::new` fails with the new `PackageFamilyNameError::Publisher` variant for such
+  a publisher.
+  ([#25](https://github.com/russellbanks/package-family-name/pull/25))
 - `PackageFamilyName::package_name` returns `&PackageName` instead of `&str`, like
   `PackageFamilyName::publisher_id` returns `&PublisherId`, and is a `const fn`. Call `as_str` on
   it for a `&str`. `PackageFamilyName`'s `Debug` output shows the package name as
@@ -49,7 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#24](https://github.com/russellbanks/package-family-name/pull/24))
 - `PackageFamilyNameError`, `PackageNameError` and `PublisherIdError` are `#[non_exhaustive]`, so
   matches on them need a wildcard arm. New variants can then be added without a major release.
-  ([#24](https://github.com/russellbanks/package-family-name/pull/24))
+  `PublisherError` is `#[non_exhaustive]` too.
+  ([#24](https://github.com/russellbanks/package-family-name/pull/24),
+  [#25](https://github.com/russellbanks/package-family-name/pull/25))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 

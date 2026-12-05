@@ -18,8 +18,8 @@ package-family-name = "3"
 ```
 
 ```
-# use package_family_name::{PackageFamilyName, PackageNameError};
-# fn main() -> Result<(), PackageNameError> {
+# use package_family_name::{PackageFamilyName, PackageFamilyNameError};
+# fn main() -> Result<(), PackageFamilyNameError> {
 let package_family_name = PackageFamilyName::new(
     "Microsoft.PowerShell",
     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
@@ -72,7 +72,7 @@ mod publisher_id;
 use core::{fmt, str::FromStr};
 
 pub use package_name::{PackageName, PackageNameError};
-pub use publisher_id::{PublisherId, PublisherIdError};
+pub use publisher_id::{PublisherError, PublisherId, PublisherIdError};
 use thiserror::Error;
 
 #[cfg(feature = "serde")]
@@ -92,8 +92,8 @@ mod serde;
 /// Package Family Names are compared case-insensitively, as Windows compares them.
 ///
 /// ```
-/// # use package_family_name::{PackageFamilyName, PackageNameError};
-/// # fn main() -> Result<(), PackageNameError> {
+/// # use package_family_name::{PackageFamilyName, PackageFamilyNameError};
+/// # fn main() -> Result<(), PackageFamilyNameError> {
 /// let pfn_1 = PackageFamilyName::new("PowerShell", "CN=, O=, L=, S=, C=")?;
 /// let pfn_2 = PackageFamilyName::new("powershell", "CN=, O=, L=, S=, C=")?;
 ///
@@ -116,14 +116,16 @@ impl PackageFamilyName {
     ///
     /// # Errors
     ///
-    /// Returns a [`PackageNameError`] if Windows doesn't allow the package name. See
-    /// [`PackageName::new`].
+    /// Returns [`PackageFamilyNameError::PackageName`] if Windows doesn't allow the package name,
+    /// as described in [`PackageName::new`]. Otherwise, returns
+    /// [`PackageFamilyNameError::Publisher`] if Windows doesn't allow the publisher, as described in
+    /// [`PublisherId::new`].
     ///
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::{PackageFamilyName, PackageNameError};
-    /// # fn main() -> Result<(), PackageNameError> {
+    /// # use package_family_name::{PackageFamilyName, PackageFamilyNameError};
+    /// # fn main() -> Result<(), PackageFamilyNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
@@ -135,10 +137,10 @@ impl PackageFamilyName {
     /// ```
     ///
     /// [`PackageFamilyNameFromId`]: https://learn.microsoft.com/windows/win32/api/appmodel/nf-appmodel-packagefamilynamefromid
-    pub fn new(package_name: &str, publisher: &str) -> Result<Self, PackageNameError> {
+    pub fn new(package_name: &str, publisher: &str) -> Result<Self, PackageFamilyNameError> {
         Ok(Self {
             package_name: PackageName::new(package_name)?,
-            publisher_id: PublisherId::new(publisher),
+            publisher_id: PublisherId::new(publisher)?,
         })
     }
 
@@ -147,8 +149,8 @@ impl PackageFamilyName {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::{PackageFamilyName, PackageNameError};
-    /// # fn main() -> Result<(), PackageNameError> {
+    /// # use package_family_name::{PackageFamilyName, PackageFamilyNameError};
+    /// # fn main() -> Result<(), PackageFamilyNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
@@ -171,8 +173,8 @@ impl PackageFamilyName {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::{PackageFamilyName, PackageNameError};
-    /// # fn main() -> Result<(), PackageNameError> {
+    /// # use package_family_name::{PackageFamilyName, PackageFamilyNameError};
+    /// # fn main() -> Result<(), PackageFamilyNameError> {
     /// let package_family_name = PackageFamilyName::new(
     ///     "Microsoft.PowerShell",
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
@@ -207,6 +209,8 @@ pub enum PackageFamilyNameError {
     #[error(transparent)]
     PackageName(#[from] PackageNameError),
     #[error(transparent)]
+    Publisher(#[from] PublisherError),
+    #[error(transparent)]
     PublisherId(#[from] PublisherIdError),
 }
 
@@ -230,7 +234,7 @@ mod tests {
     use alloc::string::ToString;
     use core::cmp::Ordering;
 
-    use super::{PackageFamilyName, PackageFamilyNameError, PackageNameError};
+    use super::{PackageFamilyName, PackageFamilyNameError, PackageNameError, PublisherError};
 
     const MICROSOFT: &str =
         "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
@@ -274,8 +278,28 @@ mod tests {
     #[test]
     fn new_rejects_invalid_package_name() {
         assert_eq!(
-            PackageFamilyName::new("Package_Name", MICROSOFT).err(),
-            Some(PackageNameError::InvalidCharacters)
+            PackageFamilyName::new("Package_Name", MICROSOFT),
+            Err(PackageFamilyNameError::PackageName(
+                PackageNameError::InvalidCharacters
+            ))
+        );
+    }
+
+    #[test]
+    fn new_rejects_invalid_publisher() {
+        assert_eq!(
+            PackageFamilyName::new("Microsoft.PowerShell", "CN"),
+            Err(PackageFamilyNameError::Publisher(PublisherError::TooShort))
+        );
+    }
+
+    #[test]
+    fn new_checks_package_name_first() {
+        assert_eq!(
+            PackageFamilyName::new("CON", ""),
+            Err(PackageFamilyNameError::PackageName(
+                PackageNameError::ReservedName
+            ))
         );
     }
 
@@ -302,8 +326,10 @@ mod tests {
     #[test]
     fn new_rejects_long_package_name() {
         assert_eq!(
-            PackageFamilyName::new(&"a".repeat(51), MICROSOFT).err(),
-            Some(PackageNameError::TooLong)
+            PackageFamilyName::new(&"a".repeat(51), MICROSOFT),
+            Err(PackageFamilyNameError::PackageName(
+                PackageNameError::TooLong
+            ))
         );
     }
 
