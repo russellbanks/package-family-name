@@ -165,6 +165,7 @@ impl Hash for PublisherId {
 }
 
 #[derive(Error, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum PublisherIdError {
     /// The length of the publisher Id is not 13.
     #[error("Publisher Id length was not {}", PublisherId::LENGTH)]

@@ -69,15 +69,9 @@ mod crockford;
 mod package_name;
 mod publisher_id;
 
-use core::{
-    cmp::Ordering,
-    fmt,
-    hash::{Hash, Hasher},
-    str::FromStr,
-};
+use core::{fmt, str::FromStr};
 
-use package_name::PackageName;
-pub use package_name::PackageNameError;
+pub use package_name::{PackageName, PackageNameError};
 pub use publisher_id::{PublisherId, PublisherIdError};
 use thiserror::Error;
 
@@ -95,37 +89,35 @@ mod serde;
 ///
 /// Package Family Name is often referred to as a 'version-less Package Full Name'.
 ///
+/// Package Family Names are compared case-insensitively, as Windows compares them.
+///
+/// ```
+/// # use package_family_name::{PackageFamilyName, PackageNameError};
+/// # fn main() -> Result<(), PackageNameError> {
+/// let pfn_1 = PackageFamilyName::new("PowerShell", "CN=, O=, L=, S=, C=")?;
+/// let pfn_2 = PackageFamilyName::new("powershell", "CN=, O=, L=, S=, C=")?;
+///
+/// assert_eq!(pfn_1, pfn_2);
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [Package Family Name]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#package-family-name
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct PackageFamilyName {
     package_name: PackageName,
     publisher_id: PublisherId,
 }
 
 impl PackageFamilyName {
-    /// The maximum length of a package name, in bytes.
-    ///
-    /// This matches Windows' [`PACKAGE_NAME_MAX_LENGTH`]. Windows only allows ASCII letters,
-    /// digits, `.` and `-` in package names, so it's also the maximum number of characters.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use package_family_name::PackageFamilyName;
-    /// assert_eq!(PackageFamilyName::MAX_PACKAGE_NAME_LENGTH, 50);
-    /// ```
-    ///
-    /// [`PACKAGE_NAME_MAX_LENGTH`]: https://learn.microsoft.com/windows/win32/appxpkg/identity-constants
-    pub const MAX_PACKAGE_NAME_LENGTH: usize = 50;
-
     /// Creates a new Package Family Name from a package name and an identity publisher.
     ///
     /// This is equivalent to the Windows function [`PackageFamilyNameFromId`].
     ///
     /// # Errors
     ///
-    /// Returns [`PackageNameError::TooLong`] if the package name is longer than
-    /// [`MAX_PACKAGE_NAME_LENGTH`](Self::MAX_PACKAGE_NAME_LENGTH) bytes.
+    /// Returns a [`PackageNameError`] if Windows doesn't allow the package name. See
+    /// [`PackageName::new`].
     ///
     /// # Examples
     ///
@@ -150,7 +142,7 @@ impl PackageFamilyName {
         })
     }
 
-    /// Returns the package name as a string slice.
+    /// Returns a reference to the [package name].
     ///
     /// # Examples
     ///
@@ -162,14 +154,16 @@ impl PackageFamilyName {
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
     /// )?;
     ///
-    /// assert_eq!(package_family_name.package_name(), "Microsoft.PowerShell");
+    /// assert_eq!(package_family_name.package_name().as_str(), "Microsoft.PowerShell");
     /// # Ok(())
     /// # }
     /// ```
+    ///
+    /// [package name]: PackageName
     #[must_use]
     #[inline]
-    pub const fn package_name(&self) -> &str {
-        self.package_name.as_str()
+    pub const fn package_name(&self) -> &PackageName {
+        &self.package_name
     }
 
     /// Returns a reference to the [Publisher Id].
@@ -199,70 +193,12 @@ impl PackageFamilyName {
 
 impl fmt::Display for PackageFamilyName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}_{}", self.package_name(), self.publisher_id)
-    }
-}
-
-impl PartialEq for PackageFamilyName {
-    /// Tests for `self` and `other` values to be equal, and is used by `==`.
-    ///
-    /// Package Family Name is compared case-insensitively.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use package_family_name::{PackageFamilyName, PackageNameError};
-    /// # fn main() -> Result<(), PackageNameError> {
-    /// let pfn_1 = PackageFamilyName::new("PowerShell", "CN=, O=, L=, S=, C=")?;
-    /// let pfn_2 = PackageFamilyName::new("powershell", "CN=, O=, L=, S=, C=")?;
-    ///
-    /// assert_eq!(pfn_1, pfn_2);
-    /// # Ok(())
-    /// # }
-    /// ```
-    fn eq(&self, other: &Self) -> bool {
-        self.package_name()
-            .eq_ignore_ascii_case(other.package_name())
-            && self.publisher_id() == other.publisher_id()
-    }
-}
-
-impl Eq for PackageFamilyName {}
-
-impl PartialOrd for PackageFamilyName {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for PackageFamilyName {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.package_name()
-            .as_bytes()
-            .iter()
-            .map(u8::to_ascii_lowercase)
-            .cmp(
-                other
-                    .package_name()
-                    .as_bytes()
-                    .iter()
-                    .map(u8::to_ascii_lowercase),
-            )
-            .then_with(|| self.publisher_id().cmp(other.publisher_id()))
-    }
-}
-
-impl Hash for PackageFamilyName {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        for byte in self.package_name().as_bytes() {
-            state.write_u8(byte.to_ascii_lowercase());
-        }
-        state.write_u8(b'_');
-        self.publisher_id().hash(state);
+        write!(f, "{}_{}", self.package_name, self.publisher_id)
     }
 }
 
 #[derive(Error, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum PackageFamilyNameError {
     #[error(
         "Package Family Name must have an underscore (`_`) between the package name and Publisher Id"
@@ -278,11 +214,12 @@ impl FromStr for PackageFamilyName {
     type Err = PackageFamilyNameError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        // Split on the last underscore as a Publisher Id never contains one
+        // Split on the last underscore as a Publisher Id never contains one. A package name can't
+        // contain one either, but this way it's reported as an invalid package name.
         let (package_name, publisher_id) = s.rsplit_once('_').ok_or(Self::Err::NoUnderscore)?;
 
         Ok(Self {
-            package_name: PackageName::new(package_name)?,
+            package_name: package_name.parse()?,
             publisher_id: publisher_id.parse()?,
         })
     }
@@ -335,20 +272,31 @@ mod tests {
     }
 
     #[test]
-    fn package_name_with_underscore_round_trips() {
-        let package_family_name = PackageFamilyName::new(
-            "Package_Name",
-            "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
-        )
-        .unwrap();
+    fn new_rejects_invalid_package_name() {
+        assert_eq!(
+            PackageFamilyName::new("Package_Name", MICROSOFT).err(),
+            Some(PackageNameError::InvalidCharacters)
+        );
+    }
 
-        let parsed = package_family_name
-            .to_string()
-            .parse::<PackageFamilyName>()
-            .unwrap();
+    #[test]
+    fn parse_rejects_package_name_with_underscore() {
+        assert_eq!(
+            "Package_Name_8wekyb3d8bbwe".parse::<PackageFamilyName>(),
+            Err(PackageFamilyNameError::PackageName(
+                PackageNameError::InvalidCharacters
+            ))
+        );
+    }
 
-        assert_eq!(parsed.package_name(), "Package_Name");
-        assert_eq!(parsed.publisher_id().as_str(), "8wekyb3d8bbwe");
+    #[test]
+    fn parse_rejects_reserved_package_name() {
+        assert_eq!(
+            "CON_8wekyb3d8bbwe".parse::<PackageFamilyName>(),
+            Err(PackageFamilyNameError::PackageName(
+                PackageNameError::ReservedName
+            ))
+        );
     }
 
     #[test]
@@ -370,9 +318,7 @@ mod tests {
 
     #[test]
     fn parse_rejects_long_package_name() {
-        // The package name is everything before the last underscore, 52 bytes here
-        let package_family_name =
-            alloc::format!("{}_{}_8wekyb3d8bbwe", "a".repeat(25), "b".repeat(26));
+        let package_family_name = alloc::format!("{}_8wekyb3d8bbwe", "a".repeat(51));
 
         assert_eq!(
             package_family_name.parse::<PackageFamilyName>().err(),
@@ -389,18 +335,6 @@ mod tests {
         let copy = package_family_name;
 
         assert_eq!(copy, package_family_name);
-    }
-
-    #[test]
-    fn default() {
-        let package_family_name = PackageFamilyName::default();
-
-        assert_eq!(package_family_name.package_name(), "");
-        assert_eq!(package_family_name.to_string(), "_0000000000000");
-        assert_eq!(
-            "_0000000000000".parse::<PackageFamilyName>(),
-            Ok(package_family_name)
-        );
     }
 
     #[test]
@@ -472,7 +406,7 @@ mod tests {
 
         assert_eq!(
             alloc::format!("{package_family_name:?}"),
-            r#"PackageFamilyName { package_name: "Microsoft.PowerShell", publisher_id: PublisherId("8wekyb3d8bbwe") }"#
+            r#"PackageFamilyName { package_name: PackageName("Microsoft.PowerShell"), publisher_id: PublisherId("8wekyb3d8bbwe") }"#
         );
     }
 }

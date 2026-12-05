@@ -11,11 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `PackageFamilyName` and `PublisherId` implement `Copy`.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
-- `PackageFamilyName::MAX_PACKAGE_NAME_LENGTH`, the longest package name in bytes (50), which
-  matches Windows' `PACKAGE_NAME_MAX_LENGTH`.
-  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
-- `PackageFamilyName::package_name` is a `const fn`.
-  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+- `PackageName`, a validated package name and the counterpart to `PublisherId`. It's `Copy`,
+  compares case-insensitively, can be parsed and supports serde.
+  ([#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PackageName::MIN_LENGTH` (3) and `PackageName::MAX_LENGTH` (50), the shortest and longest
+  package names in characters, which match Windows' `PACKAGE_NAME_MIN_LENGTH` and
+  `PACKAGE_NAME_MAX_LENGTH`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22),
+  [#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PackageNameError`, the error `PackageFamilyName::new` and `PackageName::new` return for a
+  package name that Windows doesn't allow.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22),
+  [#24](https://github.com/russellbanks/package-family-name/pull/24))
 
 ### Changed
 
@@ -23,12 +30,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer needs an allocator.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 - `PackageFamilyName::new` returns `Result<PackageFamilyName, PackageNameError>` and rejects
-  package names longer than 50 bytes with `PackageNameError::TooLong`. Parsing a Package Family
-  Name with such a package name fails with `PackageFamilyNameError::PackageName`.
+  package names that Windows doesn't allow. A package name must be 3 to 50 characters long and may
+  only contain ASCII letters, digits, `.` and `-`. It can't end with `.`, be a reserved device
+  name such as `CON` or start with one followed by `.`, start with `xn--`, or contain `.xn--`.
+  Parsing or deserializing a Package Family Name with such a package name fails with the new
+  `PackageFamilyNameError::PackageName` variant.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22),
+  [#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PackageFamilyName::package_name` returns `&PackageName` instead of `&str`, like
+  `PackageFamilyName::publisher_id` returns `&PublisherId`, and is a `const fn`. Call `as_str` on
+  it for a `&str`. `PackageFamilyName`'s `Debug` output shows the package name as
+  `PackageName("Microsoft.PowerShell")`.
+  ([#22](https://github.com/russellbanks/package-family-name/pull/22),
+  [#24](https://github.com/russellbanks/package-family-name/pull/24))
+- Package names containing an underscore, such as `Package_Name`, are rejected with
+  `PackageNameError::InvalidCharacters`, because Windows doesn't allow them. Version 3.0.1 had
+  started accepting them when parsing.
+  ([#24](https://github.com/russellbanks/package-family-name/pull/24))
+- `PackageFamilyNameError`, `PackageNameError` and `PublisherIdError` are `#[non_exhaustive]`, so
+  matches on them need a wildcard arm. New variants can then be added without a major release.
+  ([#24](https://github.com/russellbanks/package-family-name/pull/24))
+- Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
-- Parsing a `PackageFamilyName` is about twice as fast, cloning one is about 30 times faster, and
-  `PackageFamilyName::new` is about 10% faster, because none of them allocate anymore.
-  ([#22](https://github.com/russellbanks/package-family-name/pull/22))
+
+### Removed
+
+- `PackageFamilyName` no longer implements `Default`. Its default value had an empty package name,
+  which Windows doesn't allow.
+  ([#24](https://github.com/russellbanks/package-family-name/pull/24))
 
 ## [3.0.1] - 2026-12-04
 
