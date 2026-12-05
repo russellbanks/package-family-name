@@ -11,6 +11,9 @@ pub struct PackageName {
     bytes: [u8; PackageFamilyName::MAX_PACKAGE_NAME_LENGTH],
 }
 
+// `new` stores the length in a `u8`, so the maximum length must fit in one
+const _: () = assert!(PackageFamilyName::MAX_PACKAGE_NAME_LENGTH <= u8::MAX as usize);
+
 impl PackageName {
     /// Copies a package name of at most [`PackageFamilyName::MAX_PACKAGE_NAME_LENGTH`] bytes.
     pub fn new(package_name: &str) -> Result<Self, PackageNameError> {
@@ -24,7 +27,7 @@ impl PackageName {
         bytes[..len].copy_from_slice(package_name.as_bytes());
 
         Ok(Self {
-            // The length was checked above, so it fits in a u8
+            // The length was checked above, and the assertion on the maximum keeps it within a u8
             len: len as u8,
             bytes,
         })
@@ -35,8 +38,9 @@ impl PackageName {
     pub const fn as_str(&self) -> &str {
         let (bytes, _) = self.bytes.split_at(self.len as usize);
 
-        // SAFETY: `new` copies a whole `&str` into the start of `bytes` and stores its length, so
-        // `bytes[..len]` is always valid UTF-8. `Default` stores an empty name.
+        // SAFETY: The fields are private to this module and never mutated after construction. `new`
+        // copies a whole `&str` into the start of `bytes` and stores its length, and `Default`
+        // stores an empty name, so `bytes[..len]` is always valid UTF-8.
         unsafe { str::from_utf8_unchecked(bytes) }
     }
 }
