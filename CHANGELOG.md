@@ -60,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24))
 - Package names containing an underscore, such as `Package_Name`, are rejected with
-  `PackageNameError::InvalidCharacters`, because Windows doesn't allow them. Version 3.0.1 had
+  `PackageNameError::InvalidCharacter`, because Windows doesn't allow them. Version 3.0.1 had
   started accepting them when parsing.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24))
 - `PackageFamilyNameError`, `PackageNameError` and `PublisherIdError` are `#[non_exhaustive]`, so
@@ -68,6 +68,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PublisherError` is `#[non_exhaustive]` too.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24),
   [#25](https://github.com/russellbanks/package-family-name/pull/25))
+- Error messages describe what's wrong and start with a lowercase letter, as the Rust API
+  Guidelines recommend. For example, `PublisherIdError::InvalidLength` prints "invalid Publisher
+  Id length, expected 13 bytes but found 12" instead of "Publisher Id length was not 13".
+  ([#28](https://github.com/russellbanks/package-family-name/pull/28))
+- `PublisherIdError::InvalidCharacters` is renamed to `PublisherIdError::InvalidCharacter` and has
+  the invalid byte and its index. `PublisherIdError::InvalidLength` has the length in bytes.
+  Their messages include them, such as "invalid character 'z' at index 12 in Publisher Id, …".
+  ([#28](https://github.com/russellbanks/package-family-name/pull/28))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 

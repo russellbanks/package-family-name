@@ -84,21 +84,20 @@ impl PackageName {
     pub fn new(package_name: &str) -> Result<Self, PackageNameError> {
         // Characters are checked first, so the name is ASCII and its length in bytes is also its
         // length in characters
-        if !package_name
-            .bytes()
-            .all(|byte| matches!(byte, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-'))
-        {
-            return Err(PackageNameError::InvalidCharacters);
+        if let Some((index, character)) = package_name.char_indices().find(
+            |&(_, character)| !matches!(character, 'A'..='Z' | 'a'..='z' | '0'..='9' | '.' | '-'),
+        ) {
+            return Err(PackageNameError::InvalidCharacter { character, index });
         }
 
         let len = package_name.len();
 
         if len < Self::MIN_LENGTH {
-            return Err(PackageNameError::TooShort);
+            return Err(PackageNameError::TooShort { length: len });
         }
 
         if len > Self::MAX_LENGTH {
-            return Err(PackageNameError::TooLong);
+            return Err(PackageNameError::TooLong { length: len });
         }
 
         // Windows also prohibits "." and "..", but they're already rejected as too short
@@ -278,32 +277,47 @@ impl FromStr for PackageName {
 pub enum PackageNameError {
     /// The package name contains a character other than an ASCII letter, an ASCII digit, `.` or
     /// `-`.
-    #[error("Package name may only contain ASCII letters, digits, `.` and `-`")]
-    InvalidCharacters,
+    #[error(
+        "invalid character {character:?} at index {index} in package name, only ASCII letters, \
+         digits, `.` and `-` are allowed"
+    )]
+    InvalidCharacter {
+        /// The first invalid character.
+        character: char,
+
+        /// The byte index of the first invalid character. Every earlier character is ASCII, so
+        /// it's also the character index.
+        index: usize,
+    },
 
     /// The package name is shorter than [`PackageName::MIN_LENGTH`] characters.
     #[error(
-        "Package name must be at least {} characters long",
+        "package name is too short, expected at least {} characters but found {length}",
         PackageName::MIN_LENGTH
     )]
-    TooShort,
+    TooShort {
+        /// The length of the package name, in characters.
+        length: usize,
+    },
 
     /// The package name is longer than [`PackageName::MAX_LENGTH`] characters.
     #[error(
-        "Package name must be at most {} characters long",
+        "package name is too long, expected at most {} characters but found {length}",
         PackageName::MAX_LENGTH
     )]
-    TooLong,
+    TooLong {
+        /// The length of the package name, in characters.
+        length: usize,
+    },
 
     /// The package name ends with `.`.
-    #[error("Package name can't end with `.`")]
+    #[error("package name ends with `.`")]
     TrailingDot,
 
     /// The package name is a reserved Windows device name, such as `CON`, `NUL`, `COM1` or
     /// `LPT1`, or starts with one followed by `.`. This is checked case-insensitively.
     #[error(
-        "Package name can't be a reserved device name such as `CON`, or start with one followed \
-         by `.`"
+        "package name is a reserved device name such as `CON`, or starts with one followed by `.`"
     )]
     ReservedName,
 
@@ -311,7 +325,7 @@ pub enum PackageNameError {
     /// checked case-insensitively.
     ///
     /// [Punycode]: https://en.wikipedia.org/wiki/Punycode
-    #[error("Package name can't start with `xn--` or contain `.xn--`")]
+    #[error("package name starts with `xn--` or contains `.xn--`")]
     Punycode,
 }
 
@@ -365,33 +379,43 @@ mod tests {
 
     #[test]
     fn too_long() {
-        assert_rejected([&*"a".repeat(51)], PackageNameError::TooLong);
+        assert_rejected([&*"a".repeat(51)], PackageNameError::TooLong { length: 51 });
+        assert_rejected(
+            [&*"a".repeat(255)],
+            PackageNameError::TooLong { length: 255 },
+        );
     }
 
     #[test]
     fn too_short() {
-        assert_rejected(["", "a", "ab"], PackageNameError::TooShort);
+        for (name, length) in [("", 0), ("a", 1), ("ab", 2)] {
+            assert_rejected([name], PackageNameError::TooShort { length });
+        }
     }
 
     #[test]
-    fn invalid_characters() {
+    fn invalid_character() {
         // 25 "ü" are 50 bytes, and 26 are 52 bytes. Both are rejected for their characters, not
         // their length.
         let umlauts: [String; 2] = ["ü".repeat(25), "ü".repeat(26)];
 
-        assert_rejected(
-            [
-                "Package_Name",
-                "Package Name",
-                "Zürich",
-                "App/Name",
-                "App+",
-                "App\0",
-            ]
-            .into_iter()
-            .chain(umlauts.iter().map(String::as_str)),
-            PackageNameError::InvalidCharacters,
-        );
+        for (name, character, index) in [
+            ("Package_Name", '_', 7),
+            ("Package Name", ' ', 7),
+            ("Zürich", 'ü', 1),
+            ("App/Name", '/', 3),
+            ("App+", '+', 3),
+            ("App\0", '\0', 3),
+            ("Ab_c d", '_', 2),
+            ("Appü_", 'ü', 3),
+            (&umlauts[0], 'ü', 0),
+            (&umlauts[1], 'ü', 0),
+        ] {
+            assert_rejected(
+                [name],
+                PackageNameError::InvalidCharacter { character, index },
+            );
+        }
     }
 
     #[test]
@@ -430,12 +454,41 @@ mod tests {
     }
 
     #[test]
-    fn reserved_name_message() {
-        assert_eq!(
-            PackageNameError::ReservedName.to_string(),
-            "Package name can't be a reserved device name such as `CON`, or start with one \
-             followed by `.`"
-        );
+    fn messages() {
+        let cases = [
+            (
+                PackageName::new("Package_Name"),
+                "invalid character '_' at index 7 in package name, only ASCII letters, digits, \
+                 `.` and `-` are allowed",
+            ),
+            (
+                PackageName::new("App\0"),
+                "invalid character '\\0' at index 3 in package name, only ASCII letters, \
+                 digits, `.` and `-` are allowed",
+            ),
+            (
+                PackageName::new("ab"),
+                "package name is too short, expected at least 3 characters but found 2",
+            ),
+            (
+                PackageName::new(&"a".repeat(51)),
+                "package name is too long, expected at most 50 characters but found 51",
+            ),
+            (PackageName::new("App."), "package name ends with `.`"),
+            (
+                PackageName::new("CON"),
+                "package name is a reserved device name such as `CON`, or starts with one \
+                 followed by `.`",
+            ),
+            (
+                PackageName::new("xn--app"),
+                "package name starts with `xn--` or contains `.xn--`",
+            ),
+        ];
+
+        for (result, message) in cases {
+            assert_eq!(result.unwrap_err().to_string(), message);
+        }
     }
 
     #[test]
