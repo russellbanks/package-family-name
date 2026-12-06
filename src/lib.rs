@@ -202,9 +202,7 @@ impl fmt::Display for PackageFamilyName {
 #[derive(Error, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PackageFamilyNameError {
-    #[error(
-        "Package Family Name must have an underscore (`_`) between the package name and Publisher Id"
-    )]
+    #[error("missing underscore (`_`) between the package name and Publisher Id")]
     NoUnderscore,
     #[error(transparent)]
     PackageName(#[from] PackageNameError),
@@ -234,7 +232,10 @@ mod tests {
     use alloc::string::ToString;
     use core::cmp::Ordering;
 
-    use super::{PackageFamilyName, PackageFamilyNameError, PackageNameError, PublisherError};
+    use super::{
+        PackageFamilyName, PackageFamilyNameError, PackageNameError, PublisherError,
+        PublisherIdError,
+    };
 
     const MICROSOFT: &str =
         "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
@@ -280,7 +281,10 @@ mod tests {
         assert_eq!(
             PackageFamilyName::new("Package_Name", MICROSOFT),
             Err(PackageFamilyNameError::PackageName(
-                PackageNameError::InvalidCharacters
+                PackageNameError::InvalidCharacter {
+                    character: '_',
+                    index: 7
+                }
             ))
         );
     }
@@ -289,7 +293,9 @@ mod tests {
     fn new_rejects_invalid_publisher() {
         assert_eq!(
             PackageFamilyName::new("Microsoft.PowerShell", "CN"),
-            Err(PackageFamilyNameError::Publisher(PublisherError::TooShort))
+            Err(PackageFamilyNameError::Publisher(
+                PublisherError::TooShort { length: 2 }
+            ))
         );
     }
 
@@ -308,7 +314,10 @@ mod tests {
         assert_eq!(
             "Package_Name_8wekyb3d8bbwe".parse::<PackageFamilyName>(),
             Err(PackageFamilyNameError::PackageName(
-                PackageNameError::InvalidCharacters
+                PackageNameError::InvalidCharacter {
+                    character: '_',
+                    index: 7
+                }
             ))
         );
     }
@@ -328,7 +337,7 @@ mod tests {
         assert_eq!(
             PackageFamilyName::new(&"a".repeat(51), MICROSOFT),
             Err(PackageFamilyNameError::PackageName(
-                PackageNameError::TooLong
+                PackageNameError::TooLong { length: 51 }
             ))
         );
     }
@@ -349,7 +358,7 @@ mod tests {
         assert_eq!(
             package_family_name.parse::<PackageFamilyName>().err(),
             Some(PackageFamilyNameError::PackageName(
-                PackageNameError::TooLong
+                PackageNameError::TooLong { length: 51 }
             ))
         );
     }
@@ -422,6 +431,43 @@ mod tests {
             FxBuildHasher.hash_one(package_family_name_1),
             FxBuildHasher.hash_one(package_family_name_2)
         );
+    }
+
+    #[test]
+    fn error_messages_follow_api_guidelines() {
+        // https://rust-lang.github.io/api-guidelines/interoperability.html#error-types-are-meaningful-and-well-behaved-c-good-err
+        let errors = [
+            PackageFamilyNameError::NoUnderscore,
+            PackageFamilyNameError::PackageName(PackageNameError::InvalidCharacter {
+                character: '_',
+                index: 0,
+            }),
+            PackageFamilyNameError::PackageName(PackageNameError::TooShort { length: 0 }),
+            PackageFamilyNameError::PackageName(PackageNameError::TooLong { length: 51 }),
+            PackageFamilyNameError::PackageName(PackageNameError::TrailingDot),
+            PackageFamilyNameError::PackageName(PackageNameError::ReservedName),
+            PackageFamilyNameError::PackageName(PackageNameError::Punycode),
+            PackageFamilyNameError::Publisher(PublisherError::TooShort { length: 0 }),
+            PackageFamilyNameError::Publisher(PublisherError::TooLong { length: 8193 }),
+            PackageFamilyNameError::PublisherId(PublisherIdError::InvalidLength { length: 0 }),
+            PackageFamilyNameError::PublisherId(PublisherIdError::InvalidCharacter {
+                byte: 0xff,
+                index: 0,
+            }),
+        ];
+
+        for error in errors {
+            let message = error.to_string();
+
+            assert!(
+                message.starts_with(|c: char| c.is_ascii_lowercase()),
+                "{message:?} should start with a lowercase letter"
+            );
+            assert!(
+                !message.ends_with(|c: char| c.is_ascii_punctuation() && c != '`'),
+                "{message:?} shouldn't end with punctuation"
+            );
+        }
     }
 
     #[test]

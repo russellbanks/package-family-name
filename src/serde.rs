@@ -197,7 +197,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .starts_with(&PackageNameError::TooLong.to_string()),
+                .starts_with(&PackageNameError::TooLong { length: 51 }.to_string()),
             "{error}"
         );
     }

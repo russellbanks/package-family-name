@@ -85,7 +85,10 @@ impl PublisherId {
     /// )?;
     ///
     /// assert_eq!(publisher_id.as_str(), "8wekyb3d8bbwe");
-    /// assert_eq!(PublisherId::from_publisher(""), Err(PublisherError::TooShort));
+    /// assert_eq!(
+    ///     PublisherId::from_publisher("CN"),
+    ///     Err(PublisherError::TooShort { length: 2 })
+    /// );
     /// # Ok(())
     /// # }
     /// ```
@@ -105,11 +108,11 @@ impl PublisherId {
         }
 
         if len < Self::MIN_PUBLISHER_LENGTH {
-            return Err(PublisherError::TooShort);
+            return Err(PublisherError::TooShort { length: len });
         }
 
         if len > Self::MAX_PUBLISHER_LENGTH {
-            return Err(PublisherError::TooLong);
+            return Err(PublisherError::TooLong { length: len });
         }
 
         let publisher_sha_256 = hasher.finalize();
@@ -243,36 +246,58 @@ impl Hash for PublisherId {
 pub enum PublisherError {
     /// The publisher is shorter than [`PublisherId::MIN_PUBLISHER_LENGTH`] UTF-16 code units.
     #[error(
-        "Publisher must be at least {} UTF-16 code units long",
+        "publisher is too short, expected at least {} UTF-16 code units but found {length}",
         PublisherId::MIN_PUBLISHER_LENGTH
     )]
-    TooShort,
+    TooShort {
+        /// The length of the publisher, in UTF-16 code units.
+        length: usize,
+    },
 
     /// The publisher is longer than [`PublisherId::MAX_PUBLISHER_LENGTH`] UTF-16 code units.
     #[error(
-        "Publisher must be at most {} UTF-16 code units long",
+        "publisher is too long, expected at most {} UTF-16 code units but found {length}",
         PublisherId::MAX_PUBLISHER_LENGTH
     )]
-    TooLong,
+    TooLong {
+        /// The length of the publisher, in UTF-16 code units.
+        length: usize,
+    },
 }
 
+/// The error returned when a string or byte array isn't a valid [`PublisherId`].
 #[derive(Error, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PublisherIdError {
-    /// The length of the publisher Id is not 13.
-    #[error("Publisher Id length was not {}", PublisherId::LENGTH)]
-    InvalidLength,
+    /// The Publisher Id isn't [`PublisherId::LENGTH`] bytes long.
+    #[error(
+        "invalid Publisher Id length, expected {} bytes but found {length}",
+        PublisherId::LENGTH
+    )]
+    InvalidLength {
+        /// The length of the Publisher Id, in bytes.
+        length: usize,
+    },
 
-    /// The Publisher Id contains characters disallowed in a Publisher Id.
+    /// The Publisher Id contains a byte that isn't allowed at its position.
     ///
     /// Every character must be Crockford Base32 (`0-9` and `A-Z` except `I`, `L`, `O` and `U`,
     /// case-insensitive). The last character only encodes 4 bits followed by a zero padding bit,
     /// so it must also be one of `0 2 4 6 8 A C E G J M P R T W Y`.
     #[error(
-        "Expected Crockford Base32 string (A-Z0-9 except no I, L, O, or U) ending in one of \
-         0, 2, 4, 6, 8, A, C, E, G, J, M, P, R, T, W, or Y"
+        "invalid character '{}' at index {index} in Publisher Id, only Crockford Base32 \
+         characters (0-9 and A-Z except I, L, O and U) are allowed and the last must be one of \
+         0, 2, 4, 6, 8, A, C, E, G, J, M, P, R, T, W or Y",
+        .byte.escape_ascii()
     )]
-    InvalidCharacters,
+    InvalidCharacter {
+        /// The first invalid byte. It's a byte rather than a `char`, because
+        /// [`PublisherId::try_from`] accepts bytes that may not be valid UTF-8.
+        byte: u8,
+
+        /// The index of the first invalid byte.
+        index: usize,
+    },
 }
 
 impl FromStr for PublisherId {
@@ -280,7 +305,7 @@ impl FromStr for PublisherId {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let bytes = <[u8; Self::LENGTH]>::try_from(s.as_bytes())
-            .map_err(|_| PublisherIdError::InvalidLength)?;
+            .map_err(|_| PublisherIdError::InvalidLength { length: s.len() })?;
 
         Self::try_from(bytes)
     }
@@ -299,12 +324,22 @@ impl TryFrom<[u8; 13]> for PublisherId {
 
         let [rest @ .., last] = &value;
 
-        if rest.iter().any(|byte| {
-            !byte.is_ascii_alphanumeric()
-                || CROCKFORD_OMITTED_CHARACTERS.contains(&byte.to_ascii_lowercase())
-        }) || !CROCKFORD_EVEN_CHARACTERS.contains(&last.to_ascii_lowercase())
-        {
-            return Err(PublisherIdError::InvalidCharacters);
+        let invalid_index = rest
+            .iter()
+            .position(|byte| {
+                !byte.is_ascii_alphanumeric()
+                    || CROCKFORD_OMITTED_CHARACTERS.contains(&byte.to_ascii_lowercase())
+            })
+            .or_else(|| {
+                (!CROCKFORD_EVEN_CHARACTERS.contains(&last.to_ascii_lowercase()))
+                    .then_some(Self::LENGTH - 1)
+            });
+
+        if let Some(index) = invalid_index {
+            return Err(PublisherIdError::InvalidCharacter {
+                byte: value[index],
+                index,
+            });
         }
 
         Ok(Self(value))
@@ -313,7 +348,7 @@ impl TryFrom<[u8; 13]> for PublisherId {
 
 #[cfg(test)]
 mod tests {
-    use alloc::string::String;
+    use alloc::string::{String, ToString};
 
     use super::{PublisherError, PublisherId, PublisherIdError};
 
@@ -374,10 +409,17 @@ mod tests {
     #[test]
     fn too_short_publisher() {
         // Length is counted in UTF-16 code units, so "😀" is 2 and "üü" is 2
-        for publisher in ["", "x", "xy", "  ", "😀", "üü"] {
+        for (publisher, length) in [
+            ("", 0),
+            ("x", 1),
+            ("xy", 2),
+            ("  ", 2),
+            ("😀", 2),
+            ("üü", 2),
+        ] {
             assert_eq!(
                 PublisherId::from_publisher(publisher),
-                Err(PublisherError::TooShort),
+                Err(PublisherError::TooShort { length }),
                 "{publisher:?}"
             );
         }
@@ -393,7 +435,7 @@ mod tests {
         ] {
             assert_eq!(
                 PublisherId::from_publisher(&publisher),
-                Err(PublisherError::TooLong)
+                Err(PublisherError::TooLong { length: 8193 })
             );
         }
     }
@@ -423,7 +465,7 @@ mod tests {
     fn too_short() {
         assert_eq!(
             "1".repeat(3).parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidLength)
+            Some(PublisherIdError::InvalidLength { length: 3 })
         );
     }
 
@@ -431,20 +473,44 @@ mod tests {
     fn too_long() {
         assert_eq!(
             "1".repeat(20).parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidLength)
+            Some(PublisherIdError::InvalidLength { length: 20 })
         );
     }
 
     #[test]
-    fn invalid_characters() {
+    fn length_is_in_bytes() {
+        // 13 characters, but 26 bytes
+        assert_eq!(
+            "ü".repeat(13).parse::<PublisherId>().err(),
+            Some(PublisherIdError::InvalidLength { length: 26 })
+        );
+    }
+
+    #[test]
+    fn invalid_character() {
         assert_eq!(
             "zI75KO85cmL1U".parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidCharacters)
+            Some(PublisherIdError::InvalidCharacter {
+                byte: b'I',
+                index: 1
+            })
         );
 
         assert_eq!(
             r#"z?75%O/5\mL"U"#.parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidCharacters)
+            Some(PublisherIdError::InvalidCharacter {
+                byte: b'?',
+                index: 1
+            })
+        );
+
+        // "ü" is 2 bytes, so this is 13 bytes long. The error points to the first byte of "ü".
+        assert_eq!(
+            "zj75k0ü5cmj1".parse::<PublisherId>().err(),
+            Some(PublisherIdError::InvalidCharacter {
+                byte: 0xc3,
+                index: 6
+            })
         );
     }
 
@@ -455,7 +521,7 @@ mod tests {
             bytes[0] = byte;
             assert_eq!(
                 PublisherId::try_from(bytes).err(),
-                Some(PublisherIdError::InvalidCharacters),
+                Some(PublisherIdError::InvalidCharacter { byte, index: 0 }),
                 "byte {byte:#04x} should be rejected"
             );
         }
@@ -470,13 +536,16 @@ mod tests {
         const IMPOSSIBLE: &[u8] = b"13579bdfhknqsvxz";
 
         for &last in POSSIBLE.iter().chain(IMPOSSIBLE) {
-            let expected = if POSSIBLE.contains(&last) {
-                Ok(())
-            } else {
-                Err(PublisherIdError::InvalidCharacters)
-            };
-
             for last in [last, last.to_ascii_uppercase()] {
+                let expected = if POSSIBLE.contains(&last.to_ascii_lowercase()) {
+                    Ok(())
+                } else {
+                    Err(PublisherIdError::InvalidCharacter {
+                        byte: last,
+                        index: 12,
+                    })
+                };
+
                 let mut bytes = *b"8wekyb3d8bbw_";
                 bytes[12] = last;
 
@@ -564,6 +633,50 @@ mod tests {
             FxBuildHasher.hash_one(lower_id),
             FxBuildHasher.hash_one(upper_id)
         );
+    }
+
+    #[test]
+    fn messages() {
+        let cases = [
+            (
+                PublisherId::from_publisher("CN").unwrap_err().to_string(),
+                "publisher is too short, expected at least 3 UTF-16 code units but found 2",
+            ),
+            (
+                PublisherId::from_publisher(&common_name("a", 8190))
+                    .unwrap_err()
+                    .to_string(),
+                "publisher is too long, expected at most 8192 UTF-16 code units but found 8193",
+            ),
+            (
+                "8wekyb3d8bbw"
+                    .parse::<PublisherId>()
+                    .unwrap_err()
+                    .to_string(),
+                "invalid Publisher Id length, expected 13 bytes but found 12",
+            ),
+            (
+                "8wekyb3d8bbwz"
+                    .parse::<PublisherId>()
+                    .unwrap_err()
+                    .to_string(),
+                "invalid character 'z' at index 12 in Publisher Id, only Crockford Base32 \
+                 characters (0-9 and A-Z except I, L, O and U) are allowed and the last must be \
+                 one of 0, 2, 4, 6, 8, A, C, E, G, J, M, P, R, T, W or Y",
+            ),
+            (
+                PublisherId::try_from(*b"8wekyb3d8\xffbwe")
+                    .unwrap_err()
+                    .to_string(),
+                "invalid character '\\xff' at index 9 in Publisher Id, only Crockford Base32 \
+                 characters (0-9 and A-Z except I, L, O and U) are allowed and the last must be \
+                 one of 0, 2, 4, 6, 8, A, C, E, G, J, M, P, R, T, W or Y",
+            ),
+        ];
+
+        for (message, expected) in cases {
+            assert_eq!(message, expected);
+        }
     }
 
     #[test]
