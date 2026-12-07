@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PublisherId::as_bytes` returns `&[u8; 13]` instead of `&[u8]`, since a Publisher Id is always
   13 bytes long. It still coerces to `&[u8]`, and `*publisher_id.as_bytes()` copies the bytes out
   without `try_into`.
+  ([#31](https://github.com/russellbanks/package-family-name/pull/31))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 
