@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PublisherError`, the error `PublisherId::from_publisher` returns for a publisher that Windows doesn't
   allow.
   ([#25](https://github.com/russellbanks/package-family-name/pull/25))
+- `ParsePackageFamilyNameError`, the error that parsing or deserializing a `PackageFamilyName`
+  fails with.
 
 ### Changed
 
@@ -40,8 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   package names that Windows doesn't allow. A package name must be 3 to 50 characters long and may
   only contain ASCII letters, digits, `.` and `-`. It can't end with `.`, be a reserved device
   name such as `CON` or start with one followed by `.`, start with `xn--`, or contain `.xn--`.
-  Creating, parsing or deserializing a Package Family Name with such a package name fails with
-  the new `PackageFamilyNameError::PackageName` variant.
+  Creating a Package Family Name with such a package name fails with the new
+  `PackageFamilyNameError::PackageName` variant, and parsing or deserializing one fails with
+  `ParsePackageFamilyNameError::PackageName`.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24),
   [#25](https://github.com/russellbanks/package-family-name/pull/25))
@@ -63,17 +66,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PackageNameError::InvalidCharacter`, because Windows doesn't allow them. Version 3.0.1 had
   started accepting them when parsing.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24))
-- `PackageFamilyNameError`, `PackageNameError` and `PublisherIdError` are `#[non_exhaustive]`, so
-  matches on them need a wildcard arm. New variants can then be added without a major release.
-  `PublisherError` is `#[non_exhaustive]` too.
+- `PackageFamilyNameError`, `PackageNameError` and `ParsePublisherIdError` are
+  `#[non_exhaustive]`, so matches on them need a wildcard arm. New variants can then be added
+  without a major release. `PublisherError` and `ParsePackageFamilyNameError` are
+  `#[non_exhaustive]` too.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24),
   [#25](https://github.com/russellbanks/package-family-name/pull/25))
 - Error messages describe what's wrong and start with a lowercase letter, as the Rust API
-  Guidelines recommend. For example, `PublisherIdError::InvalidLength` prints "invalid Publisher
-  Id length, expected 13 bytes but found 12" instead of "Publisher Id length was not 13".
+  Guidelines recommend. For example, `ParsePublisherIdError::InvalidLength` prints "invalid
+  Publisher Id length, expected 13 bytes but found 12" instead of "Publisher Id length was not
+  13".
   ([#28](https://github.com/russellbanks/package-family-name/pull/28))
-- `PublisherIdError::InvalidCharacters` is renamed to `PublisherIdError::InvalidCharacter` and has
-  the invalid byte and its index. `PublisherIdError::InvalidLength` has the length in bytes.
+- `PublisherIdError::InvalidCharacters` is renamed to `ParsePublisherIdError::InvalidCharacter`
+  and has the invalid byte and its index. `ParsePublisherIdError::InvalidLength` has the length in
+  bytes.
   Their messages include them, such as "invalid character 'z' at index 12 in Publisher Id, …".
   ([#28](https://github.com/russellbanks/package-family-name/pull/28))
 - `PackageFamilyName` is ordered as its lowercase string would be. It used to compare the package
@@ -84,6 +90,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   13 bytes long. It still coerces to `&[u8]`, and `*publisher_id.as_bytes()` copies the bytes out
   without `try_into`.
   ([#31](https://github.com/russellbanks/package-family-name/pull/31))
+- Parsing or deserializing a `PackageFamilyName` fails with the new `ParsePackageFamilyNameError`
+  instead of `PackageFamilyNameError`, which only `PackageFamilyName::new` returns now. Each error
+  only has the variants that can happen. `PackageFamilyNameError` has `PackageName` and
+  `Publisher`, and `ParsePackageFamilyNameError` has `NoUnderscore`, `PackageName` and
+  `PublisherId`. Code that returns both errors through `?` needs its own error type or a
+  `Box<dyn Error>`.
+- `PublisherIdError` is renamed to `ParsePublisherIdError`, like std's `ParseIntError`, since
+  it's only returned when parsing a string or bytes as a Publisher Id.
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 
