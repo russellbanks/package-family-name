@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#25](https://github.com/russellbanks/package-family-name/pull/25))
 - `ParsePackageFamilyNameError`, the error that parsing or deserializing a `PackageFamilyName`
   fails with.
+  ([#32](https://github.com/russellbanks/package-family-name/pull/32))
 
 ### Changed
 
@@ -47,7 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ParsePackageFamilyNameError::PackageName`.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22),
   [#24](https://github.com/russellbanks/package-family-name/pull/24),
-  [#25](https://github.com/russellbanks/package-family-name/pull/25))
+  [#25](https://github.com/russellbanks/package-family-name/pull/25),
+  [#32](https://github.com/russellbanks/package-family-name/pull/32))
 - `PublisherId::new` is renamed to `PublisherId::from_publisher`, which makes it clearer that it
   hashes a publisher rather than taking an existing Publisher Id. It returns
   `Result<PublisherId, PublisherError>` and rejects publishers shorter than 3 or longer than 8,192
@@ -71,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a major release. `PublisherError` and `ParsePackageFamilyNameError` are
   `#[non_exhaustive]` too.
   ([#24](https://github.com/russellbanks/package-family-name/pull/24),
-  [#25](https://github.com/russellbanks/package-family-name/pull/25))
+  [#25](https://github.com/russellbanks/package-family-name/pull/25),
+  [#32](https://github.com/russellbanks/package-family-name/pull/32))
 - Error messages describe what's wrong and start with a lowercase letter, as the Rust API
   Guidelines recommend. For example, `ParsePublisherIdError::InvalidLength` prints "invalid
   Publisher Id length, expected 13 bytes but found 12" instead of "Publisher Id length was not
@@ -96,8 +99,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Publisher`, and `ParsePackageFamilyNameError` has `NoUnderscore`, `PackageName` and
   `PublisherId`. Code that returns both errors through `?` needs its own error type or a
   `Box<dyn Error>`.
+  ([#32](https://github.com/russellbanks/package-family-name/pull/32))
 - `PublisherIdError` is renamed to `ParsePublisherIdError`, like std's `ParseIntError`, since
   it's only returned when parsing a string or bytes as a Publisher Id.
+  ([#32](https://github.com/russellbanks/package-family-name/pull/32))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 
