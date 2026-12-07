@@ -69,7 +69,7 @@ mod crockford;
 mod package_name;
 mod publisher_id;
 
-use core::{fmt, str::FromStr};
+use core::{cmp::Ordering, fmt, str::FromStr};
 
 pub use package_name::{PackageName, PackageNameError};
 pub use publisher_id::{PublisherError, PublisherId, PublisherIdError};
@@ -89,7 +89,8 @@ mod serde;
 ///
 /// Package Family Name is often referred to as a 'version-less Package Full Name'.
 ///
-/// Package Family Names are compared case-insensitively, as Windows compares them.
+/// Package Family Names are compared case-insensitively, as Windows compares them. They're ordered
+/// as their lowercase strings would be, so `abc_8wekyb3d8bbwe` comes after `abc.d_8wekyb3d8bbwe`.
 ///
 /// ```
 /// # use package_family_name::{PackageFamilyName, PackageFamilyNameError};
@@ -103,7 +104,7 @@ mod serde;
 /// ```
 ///
 /// [Package Family Name]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#package-family-name
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct PackageFamilyName {
     package_name: PackageName,
     publisher_id: PublisherId,
@@ -196,6 +197,30 @@ impl PackageFamilyName {
 impl fmt::Display for PackageFamilyName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}_{}", self.package_name, self.publisher_id)
+    }
+}
+
+impl PartialOrd for PackageFamilyName {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for PackageFamilyName {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // Compare the whole string rather than each part, so `abc_…` comes after `abc.d_…` as it
+        // does as a string. Comparing the package names alone would put `abc` first.
+        fn lowercase_bytes(package_family_name: &PackageFamilyName) -> impl Iterator<Item = u8> {
+            package_family_name
+                .package_name
+                .as_bytes()
+                .iter()
+                .chain(b"_")
+                .chain(package_family_name.publisher_id.as_bytes())
+                .map(u8::to_ascii_lowercase)
+        }
+
+        lowercase_bytes(self).cmp(lowercase_bytes(other))
     }
 }
 
@@ -408,6 +433,33 @@ mod tests {
             .unwrap();
         assert_eq!(powershell_pfn_1.cmp(&conveyor_pfn), Ordering::Greater);
         assert_eq!(conveyor_pfn.cmp(&powershell_pfn_1), Ordering::Less);
+    }
+
+    #[test]
+    fn ordering_matches_strings() {
+        // `_` sorts after `.`, `-` and digits, so comparing the package names alone would put
+        // `abc` before `abc.d`, `abc-d` and `abc1` instead of after them
+        let package_family_names = [
+            "abc-d_8wekyb3d8bbwe",
+            "abc.d_8wekyb3d8bbwe",
+            "abc1_8wekyb3d8bbwe",
+            "abc_8wekyb3d8bbwe",
+            "ABC_8wekyb3d8bbwe",
+            "abc_zj75k085cmj1a",
+            "abcd_8wekyb3d8bbwe",
+        ];
+
+        for left in package_family_names {
+            for right in package_family_names {
+                assert_eq!(
+                    left.parse::<PackageFamilyName>()
+                        .unwrap()
+                        .cmp(&right.parse().unwrap()),
+                    left.to_ascii_lowercase().cmp(&right.to_ascii_lowercase()),
+                    "{left} cmp {right}"
+                );
+            }
+        }
     }
 
     #[test]
