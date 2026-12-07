@@ -146,7 +146,7 @@ impl PublisherId {
         unsafe { str::from_utf8_unchecked(&self.0) }
     }
 
-    /// Returns a byte slice of this `PublisherId`'s contents.
+    /// Returns this `PublisherId`'s contents as a byte array.
     ///
     /// # Examples
     ///
@@ -157,13 +157,14 @@ impl PublisherId {
     ///     "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
     /// )?;
     ///
-    /// assert_eq!(publisher_id.as_bytes(), b"8wekyb3d8bbwe");
+    /// let bytes: &[u8; PublisherId::LENGTH] = publisher_id.as_bytes();
+    /// assert_eq!(bytes, b"8wekyb3d8bbwe");
     /// # Ok(())
     /// # }
     /// ```
     #[must_use]
     #[inline]
-    pub const fn as_bytes(&self) -> &[u8] {
+    pub const fn as_bytes(&self) -> &[u8; Self::LENGTH] {
         &self.0
     }
 }
@@ -579,7 +580,7 @@ mod tests {
                 Ok(&publisher_id)
             );
             assert_eq!(
-                PublisherId::try_from(publisher_id.0).as_ref(),
+                PublisherId::try_from(*publisher_id.as_bytes()).as_ref(),
                 Ok(&publisher_id)
             );
         }
