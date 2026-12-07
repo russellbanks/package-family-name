@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the invalid byte and its index. `PublisherIdError::InvalidLength` has the length in bytes.
   Their messages include them, such as "invalid character 'z' at index 12 in Publisher Id, …".
   ([#28](https://github.com/russellbanks/package-family-name/pull/28))
+- `PackageFamilyName` is ordered as its lowercase string would be. It used to compare the package
+  names first, so `abc_8wekyb3d8bbwe` came before `abc.d_8wekyb3d8bbwe` even though `_` sorts
+  after `.`.
+  ([#30](https://github.com/russellbanks/package-family-name/pull/30))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 
