@@ -434,6 +434,18 @@ mod tests {
     }
 
     #[test]
+    fn parse_keeps_package_name_case_and_lowercases_publisher_id() {
+        let package_family_name = "Microsoft.PowerShell_8WEKYB3D8BBWE"
+            .parse::<PackageFamilyName>()
+            .unwrap();
+
+        assert_eq!(
+            package_family_name.to_string(),
+            "Microsoft.PowerShell_8wekyb3d8bbwe"
+        );
+    }
+
+    #[test]
     fn equality() {
         let powershell_pfn_1 = "Microsoft.PowerShell_8wekyb3d8bbwe"
             .parse::<PackageFamilyName>()
