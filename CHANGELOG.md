@@ -107,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Publisher Ids. For example, `"8WEKYB3D8BBWE".parse::<PublisherId>()` displays and serializes as
   `8wekyb3d8bbwe`, and so does the Publisher Id of a parsed `PackageFamilyName`.
   `PublisherId::try_from` lowercases its bytes too. Publisher Ids still compare case-insensitively.
+  ([#33](https://github.com/russellbanks/package-family-name/pull/33))
 - Cloning a `PackageFamilyName` is about 30 times faster, because it no longer allocates.
   ([#22](https://github.com/russellbanks/package-family-name/pull/22))
 
