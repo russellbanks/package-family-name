@@ -14,7 +14,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-package-family-name = "3"
+package-family-name = "4"
 ```
 
 ```

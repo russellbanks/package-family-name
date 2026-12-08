@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-08
+
 ### Added
 
 - `PackageFamilyName` and `PublisherId` implement `Copy`.
@@ -151,5 +153,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PackageFullName`.
   ([#14](https://github.com/russellbanks/package-family-name/pull/14))
 
-[Unreleased]: https://github.com/russellbanks/package-family-name/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/russellbanks/package-family-name/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/russellbanks/package-family-name/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/russellbanks/package-family-name/compare/v3.0.0...v3.0.1
