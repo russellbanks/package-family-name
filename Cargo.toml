@@ -1,6 +1,6 @@
 [package]
 name = "package-family-name"
-version = "3.0.1"
+version = "4.0.0"
 edition = "2024"
 rust-version = "1.87"
 license = "MIT OR Apache-2.0"
