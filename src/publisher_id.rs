@@ -1,8 +1,6 @@
 use core::{
-    cmp::Ordering,
     fmt,
     fmt::{Debug, Formatter},
-    hash::{Hash, Hasher},
     str::FromStr,
 };
 
@@ -13,9 +11,23 @@ use super::crockford;
 
 /// A Crockford Base32 encoded 13-character long [Publisher Id] derived from a Publisher.
 ///
+/// A Publisher Id is always lowercase, as Windows creates it. Parsing an uppercase or mixed-case
+/// Publisher Id lowercases it, so Publisher Ids compare case-insensitively, as Windows compares
+/// them.
+///
+/// ```
+/// # use package_family_name::{ParsePublisherIdError, PublisherId};
+/// # fn main() -> Result<(), ParsePublisherIdError> {
+/// let publisher_id = "8WEKYB3D8BBWE".parse::<PublisherId>()?;
+///
+/// assert_eq!(publisher_id.as_str(), "8wekyb3d8bbwe");
+/// assert_eq!(publisher_id, "8wekyb3d8bbwe".parse()?);
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [Publisher Id]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#publisher-id
-#[derive(Clone, Copy, Eq)]
+#[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[repr(transparent)]
 pub struct PublisherId([u8; Self::LENGTH]);
 
@@ -195,51 +207,6 @@ impl fmt::Display for PublisherId {
     }
 }
 
-impl PartialEq for PublisherId {
-    /// Tests for `self` and `other` values to be equal, and is used by `==`.
-    ///
-    /// Publisher Id is compared case-insensitively.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use package_family_name::{ParsePublisherIdError, PublisherId};
-    /// # fn main() -> Result<(), ParsePublisherIdError> {
-    /// let publisher_id_1 = "8wekyb3d8bbwe".parse::<PublisherId>()?;
-    /// let publisher_id_2 = "8WEKYB3D8BBWE".parse::<PublisherId>()?;
-    ///
-    /// assert_eq!(publisher_id_1, publisher_id_2);
-    /// # Ok(())
-    /// # }
-    /// ```
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_ignore_ascii_case(&other.0)
-    }
-}
-
-impl PartialOrd for PublisherId {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for PublisherId {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.0
-            .iter()
-            .map(u8::to_ascii_lowercase)
-            .cmp(other.0.iter().map(u8::to_ascii_lowercase))
-    }
-}
-
-impl Hash for PublisherId {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        for byte in self.as_bytes() {
-            state.write_u8(byte.to_ascii_lowercase());
-        }
-    }
-}
-
 /// The error returned when Windows doesn't allow a publisher, so a [`PublisherId`] can't be
 /// created from it.
 #[derive(Error, Debug, Eq, PartialEq)]
@@ -315,7 +282,7 @@ impl FromStr for PublisherId {
 impl TryFrom<[u8; 13]> for PublisherId {
     type Error = ParsePublisherIdError;
 
-    fn try_from(value: [u8; 13]) -> Result<Self, Self::Error> {
+    fn try_from(mut value: [u8; 13]) -> Result<Self, Self::Error> {
         const CROCKFORD_OMITTED_CHARACTERS: &[u8; 4] = b"ilou";
 
         // A Publisher Id encodes 64 bits in 13 characters of 5 bits each, so the last character
@@ -342,6 +309,9 @@ impl TryFrom<[u8; 13]> for PublisherId {
                 index,
             });
         }
+
+        // Windows always creates lowercase Publisher Ids
+        value.make_ascii_lowercase();
 
         Ok(Self(value))
     }
@@ -452,6 +422,18 @@ mod tests {
     #[test]
     fn from_str() {
         assert!("zj75k085cmj1a".parse::<PublisherId>().is_ok());
+    }
+
+    #[test]
+    fn parse_lowercases() {
+        assert_eq!(
+            "8WEKYB3D8BBWE".parse::<PublisherId>().unwrap().as_str(),
+            "8wekyb3d8bbwe"
+        );
+        assert_eq!(
+            PublisherId::try_from(*b"8WeKyB3d8BbWe").unwrap().as_str(),
+            "8wekyb3d8bbwe"
+        );
     }
 
     #[test]
