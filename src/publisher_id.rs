@@ -203,8 +203,8 @@ impl PartialEq for PublisherId {
     /// # Examples
     ///
     /// ```
-    /// # use package_family_name::{PublisherId, PublisherIdError};
-    /// # fn main() -> Result<(), PublisherIdError> {
+    /// # use package_family_name::{ParsePublisherIdError, PublisherId};
+    /// # fn main() -> Result<(), ParsePublisherIdError> {
     /// let publisher_id_1 = "8wekyb3d8bbwe".parse::<PublisherId>()?;
     /// let publisher_id_2 = "8WEKYB3D8BBWE".parse::<PublisherId>()?;
     ///
@@ -269,7 +269,7 @@ pub enum PublisherError {
 /// The error returned when a string or byte array isn't a valid [`PublisherId`].
 #[derive(Error, Debug, Eq, PartialEq)]
 #[non_exhaustive]
-pub enum PublisherIdError {
+pub enum ParsePublisherIdError {
     /// The Publisher Id isn't [`PublisherId::LENGTH`] bytes long.
     #[error(
         "invalid Publisher Id length, expected {} bytes but found {length}",
@@ -302,18 +302,18 @@ pub enum PublisherIdError {
 }
 
 impl FromStr for PublisherId {
-    type Err = PublisherIdError;
+    type Err = ParsePublisherIdError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let bytes = <[u8; Self::LENGTH]>::try_from(s.as_bytes())
-            .map_err(|_| PublisherIdError::InvalidLength { length: s.len() })?;
+            .map_err(|_| ParsePublisherIdError::InvalidLength { length: s.len() })?;
 
         Self::try_from(bytes)
     }
 }
 
 impl TryFrom<[u8; 13]> for PublisherId {
-    type Error = PublisherIdError;
+    type Error = ParsePublisherIdError;
 
     fn try_from(value: [u8; 13]) -> Result<Self, Self::Error> {
         const CROCKFORD_OMITTED_CHARACTERS: &[u8; 4] = b"ilou";
@@ -337,7 +337,7 @@ impl TryFrom<[u8; 13]> for PublisherId {
             });
 
         if let Some(index) = invalid_index {
-            return Err(PublisherIdError::InvalidCharacter {
+            return Err(ParsePublisherIdError::InvalidCharacter {
                 byte: value[index],
                 index,
             });
@@ -351,7 +351,7 @@ impl TryFrom<[u8; 13]> for PublisherId {
 mod tests {
     use alloc::string::{String, ToString};
 
-    use super::{PublisherError, PublisherId, PublisherIdError};
+    use super::{ParsePublisherIdError, PublisherError, PublisherId};
 
     /// `"CN="` followed by `count` copies of `repeated`.
     fn common_name(repeated: &str, count: usize) -> String {
@@ -466,7 +466,7 @@ mod tests {
     fn too_short() {
         assert_eq!(
             "1".repeat(3).parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidLength { length: 3 })
+            Some(ParsePublisherIdError::InvalidLength { length: 3 })
         );
     }
 
@@ -474,7 +474,7 @@ mod tests {
     fn too_long() {
         assert_eq!(
             "1".repeat(20).parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidLength { length: 20 })
+            Some(ParsePublisherIdError::InvalidLength { length: 20 })
         );
     }
 
@@ -483,7 +483,7 @@ mod tests {
         // 13 characters, but 26 bytes
         assert_eq!(
             "ü".repeat(13).parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidLength { length: 26 })
+            Some(ParsePublisherIdError::InvalidLength { length: 26 })
         );
     }
 
@@ -491,7 +491,7 @@ mod tests {
     fn invalid_character() {
         assert_eq!(
             "zI75KO85cmL1U".parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidCharacter {
+            Some(ParsePublisherIdError::InvalidCharacter {
                 byte: b'I',
                 index: 1
             })
@@ -499,7 +499,7 @@ mod tests {
 
         assert_eq!(
             r#"z?75%O/5\mL"U"#.parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidCharacter {
+            Some(ParsePublisherIdError::InvalidCharacter {
                 byte: b'?',
                 index: 1
             })
@@ -508,7 +508,7 @@ mod tests {
         // "ü" is 2 bytes, so this is 13 bytes long. The error points to the first byte of "ü".
         assert_eq!(
             "zj75k0ü5cmj1".parse::<PublisherId>().err(),
-            Some(PublisherIdError::InvalidCharacter {
+            Some(ParsePublisherIdError::InvalidCharacter {
                 byte: 0xc3,
                 index: 6
             })
@@ -522,7 +522,7 @@ mod tests {
             bytes[0] = byte;
             assert_eq!(
                 PublisherId::try_from(bytes).err(),
-                Some(PublisherIdError::InvalidCharacter { byte, index: 0 }),
+                Some(ParsePublisherIdError::InvalidCharacter { byte, index: 0 }),
                 "byte {byte:#04x} should be rejected"
             );
         }
@@ -541,7 +541,7 @@ mod tests {
                 let expected = if POSSIBLE.contains(&last.to_ascii_lowercase()) {
                     Ok(())
                 } else {
-                    Err(PublisherIdError::InvalidCharacter {
+                    Err(ParsePublisherIdError::InvalidCharacter {
                         byte: last,
                         index: 12,
                     })

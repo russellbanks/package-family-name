@@ -72,7 +72,7 @@ mod publisher_id;
 use core::{cmp::Ordering, fmt, str::FromStr};
 
 pub use package_name::{PackageName, PackageNameError};
-pub use publisher_id::{PublisherError, PublisherId, PublisherIdError};
+pub use publisher_id::{ParsePublisherIdError, PublisherError, PublisherId};
 use thiserror::Error;
 
 #[cfg(feature = "serde")]
@@ -224,21 +224,39 @@ impl Ord for PackageFamilyName {
     }
 }
 
+/// The error returned when [`PackageFamilyName::new`] is given a package name or publisher that
+/// Windows doesn't allow.
 #[derive(Error, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PackageFamilyNameError {
-    #[error("missing underscore (`_`) between the package name and Publisher Id")]
-    NoUnderscore,
+    /// Windows doesn't allow the package name.
     #[error(transparent)]
     PackageName(#[from] PackageNameError),
+
+    /// Windows doesn't allow the publisher.
     #[error(transparent)]
     Publisher(#[from] PublisherError),
+}
+
+/// The error returned when a string isn't a valid [`PackageFamilyName`].
+#[derive(Error, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ParsePackageFamilyNameError {
+    /// The string has no `_` to separate the package name from the Publisher Id.
+    #[error("missing underscore (`_`) between the package name and Publisher Id")]
+    NoUnderscore,
+
+    /// The part before the last `_` isn't a valid package name.
     #[error(transparent)]
-    PublisherId(#[from] PublisherIdError),
+    PackageName(#[from] PackageNameError),
+
+    /// The part after the last `_` isn't a valid Publisher Id.
+    #[error(transparent)]
+    PublisherId(#[from] ParsePublisherIdError),
 }
 
 impl FromStr for PackageFamilyName {
-    type Err = PackageFamilyNameError;
+    type Err = ParsePackageFamilyNameError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         // Split on the last underscore as a Publisher Id never contains one. A package name can't
@@ -255,11 +273,11 @@ impl FromStr for PackageFamilyName {
 #[cfg(test)]
 mod tests {
     use alloc::string::ToString;
-    use core::cmp::Ordering;
+    use core::{cmp::Ordering, fmt};
 
     use super::{
-        PackageFamilyName, PackageFamilyNameError, PackageNameError, PublisherError,
-        PublisherIdError,
+        PackageFamilyName, PackageFamilyNameError, PackageNameError, ParsePackageFamilyNameError,
+        ParsePublisherIdError, PublisherError,
     };
 
     const MICROSOFT: &str =
@@ -338,7 +356,7 @@ mod tests {
     fn parse_rejects_package_name_with_underscore() {
         assert_eq!(
             "Package_Name_8wekyb3d8bbwe".parse::<PackageFamilyName>(),
-            Err(PackageFamilyNameError::PackageName(
+            Err(ParsePackageFamilyNameError::PackageName(
                 PackageNameError::InvalidCharacter {
                     character: '_',
                     index: 7
@@ -348,10 +366,28 @@ mod tests {
     }
 
     #[test]
+    fn parse_rejects_missing_underscore() {
+        assert_eq!(
+            "Microsoft.PowerShell8wekyb3d8bbwe".parse::<PackageFamilyName>(),
+            Err(ParsePackageFamilyNameError::NoUnderscore)
+        );
+    }
+
+    #[test]
+    fn parse_rejects_invalid_publisher_id() {
+        assert_eq!(
+            "Microsoft.PowerShell_8wekyb3d8bbw".parse::<PackageFamilyName>(),
+            Err(ParsePackageFamilyNameError::PublisherId(
+                ParsePublisherIdError::InvalidLength { length: 12 }
+            ))
+        );
+    }
+
+    #[test]
     fn parse_rejects_reserved_package_name() {
         assert_eq!(
             "CON_8wekyb3d8bbwe".parse::<PackageFamilyName>(),
-            Err(PackageFamilyNameError::PackageName(
+            Err(ParsePackageFamilyNameError::PackageName(
                 PackageNameError::ReservedName
             ))
         );
@@ -382,7 +418,7 @@ mod tests {
 
         assert_eq!(
             package_family_name.parse::<PackageFamilyName>().err(),
-            Some(PackageFamilyNameError::PackageName(
+            Some(ParsePackageFamilyNameError::PackageName(
                 PackageNameError::TooLong { length: 51 }
             ))
         );
@@ -488,21 +524,23 @@ mod tests {
     #[test]
     fn error_messages_follow_api_guidelines() {
         // https://rust-lang.github.io/api-guidelines/interoperability.html#error-types-are-meaningful-and-well-behaved-c-good-err
-        let errors = [
-            PackageFamilyNameError::NoUnderscore,
-            PackageFamilyNameError::PackageName(PackageNameError::InvalidCharacter {
+        let errors: [&dyn fmt::Display; 11] = [
+            &ParsePackageFamilyNameError::NoUnderscore,
+            &PackageFamilyNameError::PackageName(PackageNameError::InvalidCharacter {
                 character: '_',
                 index: 0,
             }),
-            PackageFamilyNameError::PackageName(PackageNameError::TooShort { length: 0 }),
-            PackageFamilyNameError::PackageName(PackageNameError::TooLong { length: 51 }),
-            PackageFamilyNameError::PackageName(PackageNameError::TrailingDot),
-            PackageFamilyNameError::PackageName(PackageNameError::ReservedName),
-            PackageFamilyNameError::PackageName(PackageNameError::Punycode),
-            PackageFamilyNameError::Publisher(PublisherError::TooShort { length: 0 }),
-            PackageFamilyNameError::Publisher(PublisherError::TooLong { length: 8193 }),
-            PackageFamilyNameError::PublisherId(PublisherIdError::InvalidLength { length: 0 }),
-            PackageFamilyNameError::PublisherId(PublisherIdError::InvalidCharacter {
+            &PackageFamilyNameError::PackageName(PackageNameError::TooShort { length: 0 }),
+            &PackageFamilyNameError::PackageName(PackageNameError::TooLong { length: 51 }),
+            &PackageFamilyNameError::PackageName(PackageNameError::TrailingDot),
+            &PackageFamilyNameError::PackageName(PackageNameError::ReservedName),
+            &PackageFamilyNameError::PackageName(PackageNameError::Punycode),
+            &PackageFamilyNameError::Publisher(PublisherError::TooShort { length: 0 }),
+            &PackageFamilyNameError::Publisher(PublisherError::TooLong { length: 8193 }),
+            &ParsePackageFamilyNameError::PublisherId(ParsePublisherIdError::InvalidLength {
+                length: 0,
+            }),
+            &ParsePackageFamilyNameError::PublisherId(ParsePublisherIdError::InvalidCharacter {
                 byte: 0xff,
                 index: 0,
             }),
