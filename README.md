@@ -1,6 +1,6 @@
 # Package Family Name
 
-[![Test Status](https://github.com/russellbanks/package-family-name/workflows/Tests/badge.svg)](https://github.com/russellbanks/package-family-name/actions)
+[![CI](https://github.com/russellbanks/package-family-name/actions/workflows/ci.yml/badge.svg)](https://github.com/russellbanks/package-family-name/actions/workflows/ci.yml)
 
 A Rust library for calculating MSIX Package Family Name values.
 
