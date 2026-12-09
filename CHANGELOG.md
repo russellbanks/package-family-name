@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An `arbitrary` feature that implements `Arbitrary` for `PackageFamilyName`, `PackageName` and
+  `PublisherId`, for fuzzing. Generated values are always valid. Generating a package name fails
+  only for the few names that are reserved device names or contain Punycode.
+  ([#37](https://github.com/russellbanks/package-family-name/pull/37))
 - A `schemars` feature that implements `JsonSchema` for `PackageFamilyName`, `PackageName` and
   `PublisherId`. The schemas check length, characters and the Publisher Id's last character, but
   not reserved device names or Punycode, which JSON Schema patterns can't portably express.

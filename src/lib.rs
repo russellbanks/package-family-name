@@ -35,6 +35,7 @@ assert_eq!(package_family_name.to_string(), "Microsoft.PowerShell_8wekyb3d8bbwe"
 - `serde`: implements `Serialize` and `Deserialize` for [`PackageFamilyName`], [`PackageName`] and
   [`PublisherId`].
 - `schemars`: implements `JsonSchema` for the same types. This needs an allocator.
+- `arbitrary`: implements `Arbitrary` for the same types, for fuzzing. This needs `std`.
 
 ## How a package family name is calculated
 
@@ -81,6 +82,8 @@ pub use package_name::{PackageName, PackageNameError};
 pub use publisher_id::{ParsePublisherIdError, PublisherError, PublisherId};
 use thiserror::Error;
 
+#[cfg(feature = "arbitrary")]
+mod arbitrary;
 #[cfg(feature = "schemars")]
 mod schemars;
 #[cfg(feature = "serde")]
