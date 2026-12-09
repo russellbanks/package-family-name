@@ -30,6 +30,12 @@ assert_eq!(package_family_name.to_string(), "Microsoft.PowerShell_8wekyb3d8bbwe"
 # }
 ```
 
+## Features
+
+- `serde`: implements `Serialize` and `Deserialize` for [`PackageFamilyName`], [`PackageName`] and
+  [`PublisherId`].
+- `schemars`: implements `JsonSchema` for the same types. This needs an allocator.
+
 ## How a package family name is calculated
 
 In short, a package family name is made up of two parts:
@@ -62,7 +68,7 @@ This post can be found
 #![doc(html_root_url = "https://docs.rs/package-family-name")]
 #![no_std]
 
-#[cfg(test)]
+#[cfg(any(test, feature = "schemars"))]
 extern crate alloc;
 
 mod crockford;
@@ -75,6 +81,8 @@ pub use package_name::{PackageName, PackageNameError};
 pub use publisher_id::{ParsePublisherIdError, PublisherError, PublisherId};
 use thiserror::Error;
 
+#[cfg(feature = "schemars")]
+mod schemars;
 #[cfg(feature = "serde")]
 mod serde;
 

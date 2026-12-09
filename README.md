@@ -26,6 +26,11 @@ package-family-name = "4"
 let package_family_name = PackageFamilyName::new("AppName", "CN=, O=, L=, S=, C=")?; // AppName_26gmypax28ghe
 ```
 
+## Features
+
+- `serde`: implements `Serialize` and `Deserialize` for `PackageFamilyName`, `PackageName` and `PublisherId`.
+- `schemars`: implements `JsonSchema` for the same types. This needs an allocator.
+
 ## How a package family name is calculated
 
 In short, a package family name is made up of two parts:

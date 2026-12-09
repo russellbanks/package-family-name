@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A `schemars` feature that implements `JsonSchema` for `PackageFamilyName`, `PackageName` and
+  `PublisherId`. The schemas check length, characters and the Publisher Id's last character, but
+  not reserved device names or Punycode, which JSON Schema patterns can't portably express.
+
 ## [4.0.0] - 2026-12-08
 
 ### Added
