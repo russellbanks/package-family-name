@@ -11,13 +11,16 @@ readme = "README.md"
 repository = "https://github.com/russellbanks/package-family-name"
 
 [dependencies]
+schemars = { version = "1", default-features = false, optional = true }
 serde_core = { version = "1", default-features = false, optional = true }
 sha2 = { version = "0.11", default-features = false }
 thiserror = { version = "2", default-features = false }
 
 [features]
+schemars = ["dep:schemars"]
 serde = ["dep:serde_core"]
 
 [dev-dependencies]
+regex = "1"
 rustc-hash = { version = "2", default-features = false }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
