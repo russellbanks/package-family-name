@@ -30,6 +30,7 @@ let package_family_name = PackageFamilyName::new("AppName", "CN=, O=, L=, S=, C=
 
 - `serde`: implements `Serialize` and `Deserialize` for `PackageFamilyName`, `PackageName` and `PublisherId`.
 - `schemars`: implements `JsonSchema` for the same types. This needs an allocator.
+- `arbitrary`: implements `Arbitrary` for the same types, for fuzzing. This needs `std`.
 
 ## How a package family name is calculated
 

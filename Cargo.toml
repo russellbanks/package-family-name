@@ -11,12 +11,14 @@ readme = "README.md"
 repository = "https://github.com/russellbanks/package-family-name"
 
 [dependencies]
+arbitrary = { version = "1", default-features = false, optional = true }
 schemars = { version = "1", default-features = false, optional = true }
 serde_core = { version = "1", default-features = false, optional = true }
 sha2 = { version = "0.11", default-features = false }
 thiserror = { version = "2", default-features = false }
 
 [features]
+arbitrary = ["dep:arbitrary"]
 schemars = ["dep:schemars"]
 serde = ["dep:serde_core"]
 
