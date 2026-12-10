@@ -237,7 +237,7 @@ impl Ord for PackageFamilyName {
 
 /// The error returned when [`PackageFamilyName::new`] is given a package name or publisher that
 /// Windows doesn't allow.
-#[derive(Error, Debug, Eq, PartialEq)]
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PackageFamilyNameError {
     /// Windows doesn't allow the package name.
@@ -250,7 +250,7 @@ pub enum PackageFamilyNameError {
 }
 
 /// The error returned when a string isn't a valid [`PackageFamilyName`].
-#[derive(Error, Debug, Eq, PartialEq)]
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ParsePackageFamilyNameError {
     /// The string has no `_` to separate the package name from the Publisher Id.
@@ -581,6 +581,18 @@ mod tests {
                 "{message:?} shouldn't end with punctuation"
             );
         }
+    }
+
+    #[test]
+    fn errors_are_clone() {
+        // https://rust-lang.github.io/api-guidelines/interoperability.html#types-eagerly-implement-common-traits-c-common-traits
+        fn assert_clone<T: Clone>() {}
+
+        assert_clone::<PackageFamilyNameError>();
+        assert_clone::<ParsePackageFamilyNameError>();
+        assert_clone::<PackageNameError>();
+        assert_clone::<PublisherError>();
+        assert_clone::<ParsePublisherIdError>();
     }
 
     #[test]

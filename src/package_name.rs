@@ -272,7 +272,7 @@ impl FromStr for PackageName {
 /// These are the rules Windows applies to a [package string].
 ///
 /// [package string]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#what-is-a-package-string
-#[derive(Error, Debug, Eq, PartialEq)]
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PackageNameError {
     /// The package name contains a character other than an ASCII letter, an ASCII digit, `.` or
