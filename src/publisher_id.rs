@@ -209,7 +209,7 @@ impl fmt::Display for PublisherId {
 
 /// The error returned when Windows doesn't allow a publisher, so a [`PublisherId`] can't be
 /// created from it.
-#[derive(Error, Debug, Eq, PartialEq)]
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum PublisherError {
     /// The publisher is shorter than [`PublisherId::MIN_PUBLISHER_LENGTH`] UTF-16 code units.
@@ -234,7 +234,7 @@ pub enum PublisherError {
 }
 
 /// The error returned when a string or byte array isn't a valid [`PublisherId`].
-#[derive(Error, Debug, Eq, PartialEq)]
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ParsePublisherIdError {
     /// The Publisher Id isn't [`PublisherId::LENGTH`] bytes long.
