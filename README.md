@@ -50,7 +50,7 @@ These steps are then taken:
 ### Why would I need to calculate a package family name?
 
 Whilst this is a niche library, there are use cases. For example, when submitting an MSIX package to
-[winget-pkgs](https://github.com/microsoft/winget-pkgs), a package family name value is a required as part of the
+[winget-pkgs](https://github.com/microsoft/winget-pkgs), a package family name value is required as part of the
 manifest.
 
 ## Acknowledgements
