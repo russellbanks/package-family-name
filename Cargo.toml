@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.87"
 license = "MIT OR Apache-2.0"
 categories = ["no-std", "no-std::no-alloc"]
+keywords = ["msix", "appx", "windows", "winget", "package-family-name"]
 description = "Library for calculating MSIX Package Family Name values."
 documentation = "https://docs.rs/package-family-name"
 readme = "README.md"
