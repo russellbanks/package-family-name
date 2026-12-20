@@ -7,15 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-20
+
 ### Changed
 
 - `Option<PackageName>` and `Option<PackageFamilyName>` are now the same size as `PackageName`
   and `PackageFamilyName`, because a package name's length is stored as a `NonZeroU8`.
+  ([#41](https://github.com/russellbanks/package-family-name/pull/41))
 
 ### Added
 
 - `PackageFamilyNameError`, `ParsePackageFamilyNameError`, `PackageNameError`, `PublisherError`
   and `ParsePublisherIdError` implement `Clone`.
+  ([#40](https://github.com/russellbanks/package-family-name/pull/40))
 
 ## [4.1.0] - 2026-12-09
 
@@ -176,7 +180,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PackageFullName`.
   ([#14](https://github.com/russellbanks/package-family-name/pull/14))
 
-[Unreleased]: https://github.com/russellbanks/package-family-name/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/russellbanks/package-family-name/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/russellbanks/package-family-name/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/russellbanks/package-family-name/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/russellbanks/package-family-name/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/russellbanks/package-family-name/compare/v3.0.0...v3.0.1
