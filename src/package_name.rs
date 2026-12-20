@@ -3,6 +3,7 @@ use core::{
     fmt,
     fmt::{Debug, Formatter},
     hash::{Hash, Hasher},
+    num::NonZeroU8,
     str::FromStr,
 };
 
@@ -24,11 +25,15 @@ const RESERVED_NAMES: [&str; 22] = [
 /// [name]: https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview#what-is-package-identity
 #[derive(Clone, Copy)]
 pub struct PackageName {
-    len: u8,
+    /// Never zero, since a package name is at least [`Self::MIN_LENGTH`] long. This gives
+    /// `Option<PackageName>` a niche, so it's no larger than `PackageName`.
+    len: NonZeroU8,
     bytes: [u8; Self::MAX_LENGTH],
 }
 
-// `new` stores the length in a `u8`, so the maximum length must fit in one
+// `new` stores the length in a `NonZeroU8`, so the minimum length must be nonzero and the maximum
+// length must fit in a `u8`
+const _: () = assert!(PackageName::MIN_LENGTH > 0);
 const _: () = assert!(PackageName::MAX_LENGTH <= u8::MAX as usize);
 
 impl PackageName {
@@ -132,11 +137,11 @@ impl PackageName {
         let mut bytes = [0; Self::MAX_LENGTH];
         bytes[..len].copy_from_slice(package_name.as_bytes());
 
-        Ok(Self {
-            // The length was checked above, and the assertion on the maximum keeps it within a u8
-            len: len as u8,
-            bytes,
-        })
+        // The length was checked above, and the assertions on the minimum and maximum keep it
+        // within a nonzero u8
+        let len = NonZeroU8::new(len as u8).expect("the length is at least the minimum length");
+
+        Ok(Self { len, bytes })
     }
 
     /// Extracts a string slice containing the entire package name.
@@ -177,7 +182,7 @@ impl PackageName {
     #[must_use]
     #[inline]
     pub const fn as_bytes(&self) -> &[u8] {
-        let (bytes, _) = self.bytes.split_at(self.len as usize);
+        let (bytes, _) = self.bytes.split_at(self.len.get() as usize);
         bytes
     }
 }
@@ -369,6 +374,11 @@ mod tests {
         ] {
             assert_eq!(PackageName::new(name).unwrap().as_str(), name);
         }
+    }
+
+    #[test]
+    fn option_has_no_size_overhead() {
+        assert_eq!(size_of::<Option<PackageName>>(), size_of::<PackageName>());
     }
 
     #[test]
