@@ -295,6 +295,14 @@ mod tests {
         "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
 
     #[test]
+    fn option_has_no_size_overhead() {
+        assert_eq!(
+            size_of::<Option<PackageFamilyName>>(),
+            size_of::<PackageFamilyName>()
+        );
+    }
+
+    #[test]
     fn microsoft_windows_photos() {
         let package_family_name = PackageFamilyName::new(
             "Microsoft.Windows.Photos",

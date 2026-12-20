@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `Option<PackageName>` and `Option<PackageFamilyName>` are now the same size as `PackageName`
+  and `PackageFamilyName`, because a package name's length is stored as a `NonZeroU8`.
+
 ### Added
 
 - `PackageFamilyNameError`, `ParsePackageFamilyNameError`, `PackageNameError`, `PublisherError`
